@@ -34,6 +34,12 @@ func quitApp(appPath string) {
 	exec.Command("taskkill", "/IM", name, "/F").Run()
 }
 
+func processAlive(appPath string) bool {
+	name := strings.TrimSuffix(filepath.Base(appPath), ".exe") + ".exe"
+	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+name).Output()
+	return err == nil && strings.Contains(string(out), name)
+}
+
 func makeShortcut() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -47,4 +53,58 @@ func makeShortcut() error {
 	}
 	fmt.Println("已生成:", p)
 	return nil
+}
+
+/* ---------------- 登录自启守护（启动文件夹） ---------------- */
+
+func startupBatPath() string {
+	dir := filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+	return filepath.Join(dir, "capy-hans.bat")
+}
+
+func serviceCommand(action string, port int, appFlag string) error {
+	p := startupBatPath()
+	switch action {
+	case "install":
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if exe, err = filepath.Abs(exe); err != nil {
+			return err
+		}
+		args := fmt.Sprintf("-daemon -port %d", port)
+		if appFlag != "" {
+			args += fmt.Sprintf(" -app \"%s\"", appFlag)
+		}
+		script := fmt.Sprintf("@echo off\r\nstart \"\" /min \"%s\" %s\r\n", exe, args)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(script), 0o644); err != nil {
+			return err
+		}
+		fmt.Println("已安装登录自启守护：", p)
+		fmt.Println("卸载：菜单选 3，或 capy-hans -service uninstall")
+		return nil
+
+	case "uninstall":
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		fmt.Println("已卸载登录自启守护。")
+		return nil
+
+	case "status":
+		if _, err := os.Stat(p); err != nil {
+			fmt.Println("未安装登录自启守护。")
+			return nil
+		}
+		fmt.Println("自启文件：", p)
+		fmt.Println("运行状态：已安装（登录后自动后台守护）")
+		return nil
+
+	default:
+		return fmt.Errorf("未知操作 %q（可用 install | status | uninstall）", action)
+	}
 }
