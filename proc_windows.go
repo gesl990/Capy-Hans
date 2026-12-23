@@ -36,9 +36,25 @@ func quitApp(appPath string) {
 
 func processAlive(appPath string) bool {
 	name := strings.TrimSuffix(filepath.Base(appPath), ".exe") + ".exe"
-	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+name).Output()
-	return err == nil && strings.Contains(string(out), name)
+	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+name, "/FO", "CSV", "/NH").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(strings.Trim(strings.TrimSpace(line), "\"\r"), name) {
+			return true
+		}
+	}
+	return false
 }
+
+// terminateProcess 在 Windows 上终止指定 pid（daemon 停止时使用）。
+func terminateProcess(pid int) {
+	exec.Command("taskkill", "/PID", fmt.Sprint(pid), "/T", "/F").Run()
+}
+
+// macOS 独有：Finder 双击时自动在终端重开。Windows 双击 exe 自带控制台，无需处理。
+func relaunchInTerminal() bool { return false }
 
 func makeShortcut() error {
 	exe, err := os.Executable()

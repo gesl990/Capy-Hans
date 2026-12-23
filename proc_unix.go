@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -36,15 +38,52 @@ func quitApp(appPath string) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	exec.Command("pkill", "-f", appPath).Run()
+	exec.Command("pkill", "-9", "-f", "^"+regexp.QuoteMeta(appBinary(appPath))).Run()
 }
 
-func processAlive(appPath string) bool {
-	bin := appPath
+func appBinary(appPath string) string {
 	if strings.HasSuffix(appPath, ".app") {
-		bin = filepath.Join(appPath, "Contents", "MacOS", strings.TrimSuffix(filepath.Base(appPath), ".app"))
+		return filepath.Join(appPath, "Contents", "MacOS", strings.TrimSuffix(filepath.Base(appPath), ".app"))
 	}
-	return exec.Command("pgrep", "-f", bin).Run() == nil
+	return appPath
+}
+
+// processAlive 用 ps 扫描主进程命令行。之前的 pgrep -f 在 macOS 上匹配不到主进程，
+// 会把「正在运行的 Capy」当成没开，从而重复启动第二个实例。
+func processAlive(appPath string) bool {
+	bin := appBinary(appPath)
+	out, err := exec.Command("ps", "-axo", "command=").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == bin || strings.HasPrefix(line, bin+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+// relaunchInTerminal 在 macOS 上从 Finder 双击启动时（没有 TTY）把程序重新开在终端里，
+// 这样用户才能看到交互菜单。非 macOS 或已在终端里时返回 false。
+func relaunchInTerminal() bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	return exec.Command("open", "-a", "Terminal", exe).Start() == nil
+}
+
+func terminateProcess(pid int) {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return
+	}
+	p.Signal(syscall.SIGTERM)
 }
 
 func makeShortcut() error {

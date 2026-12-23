@@ -11,6 +11,10 @@
   // 只翻界面文本，不动输入区、代码、正文
   const SKIP = 'textarea,input,pre,code,kbd,samp,[contenteditable],[role="textbox"],.prose,.markdown,[data-capy-no-translate]';
 
+  // 记录被改过的文本/属性原值，支持随时一键恢复英文
+  const ORIG_TEXT = new Map();
+  const ORIG_ATTR = new Map();
+
   // 小写索引：处理大小写不一致的同一文案
   const LOWER = new Map();
   for (const k of Object.keys(DICT)) {
@@ -56,7 +60,7 @@
       const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(m[1]) + 1;
       let h = parseInt(m[3], 10) % 12;
       if (m[5] === 'PM') h += 12;
-      return `${mon}月${m[2]}日 ${h}:${m[4]}`;
+      return `${mon} 月 ${parseInt(m[2], 10)} 日 ${h}:${m[4]}`;
     }],
     [/^Jump to tab (\d)[-\u2013\u2014](\d)$/i, (m) => `跳到标签页 ${m[1]}–${m[2]}`],
     [/^Switch to favorite model (\d)[-\u2013\u2014](\d)$/i, (m) => `切换到常用模型 ${m[1]}–${m[2]}`],
@@ -184,17 +188,23 @@
     if (!hit || hit === key) return;
     const lead = raw.match(/^\s*/)[0];
     const tail = raw.match(/\s*$/)[0];
+    if (!ORIG_TEXT.has(node)) ORIG_TEXT.set(node, raw);
     node.nodeValue = lead + hit + tail;
   }
 
   const ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
   function trAttrs(el) {
     if (el.nodeType !== 1) return;
+    let saved = ORIG_ATTR.get(el);
     for (const a of ATTRS) {
       const v = el.getAttribute && el.getAttribute(a);
       if (!v) continue;
       const hit = lookup(v);
-      if (hit && hit !== v) el.setAttribute(a, hit);
+      if (hit && hit !== v) {
+        if (!saved) { saved = {}; ORIG_ATTR.set(el, saved); }
+        if (!(a in saved)) saved[a] = v;
+        el.setAttribute(a, hit);
+      }
     }
   }
 
@@ -245,10 +255,27 @@
 
   window.__capyZhObs = obs;
   // 兜底：窗口在后台时 rAF 会被节流，定时全量补扫一次
-  window.__capyZhTimer = setInterval(() => {
+  const timer = setInterval(() => {
     try { translateTree(document.body); } catch (e) {}
   }, 4000);
+  window.__capyZhTimer = timer;
   window.__capyZhInstalled = { ver: VER, dictSize: Object.keys(DICT).length, at: Date.now() };
   window.__capyZhTranslate = () => translateTree(document.body);
+  window.__capyZhRestore = () => {
+    try { obs.disconnect(); } catch (e) {}
+    clearInterval(timer);
+    for (const [node, raw] of ORIG_TEXT) {
+      try { node.nodeValue = raw; } catch (e) {}
+    }
+    for (const [el, attrs] of ORIG_ATTR) {
+      try { for (const a of Object.keys(attrs)) el.setAttribute(a, attrs[a]); } catch (e) {}
+    }
+    ORIG_TEXT.clear();
+    ORIG_ATTR.clear();
+    window.__capyZhObs = null;
+    window.__capyZhTimer = null;
+    window.__capyZhInstalled = null;
+    return 'restored';
+  };
   return 'installed:' + Object.keys(DICT).length;
 })()

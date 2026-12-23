@@ -3,7 +3,6 @@ name: release
 on:
   push:
     tags: ["v*"]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -29,12 +28,13 @@ jobs:
             TAG="v$(grep -oE 'const version = "[0-9]+\.[0-9]+\.[0-9]+"' main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "resolved tag => ${TAG}"
 
       - name: Merge dictionary parts
         run: python3 scripts/merge-dict.py
 
-      - name: Build
+      - name: Build binaries
         run: |
           set -e
           mkdir -p dist
@@ -45,20 +45,15 @@ jobs:
           build windows arm64 capy-hans-windows-arm64.exe
           cp assets/dict.json dist/dict.json
 
-      - name: Package macOS launcher
+      - name: Package macOS app and dmg
         run: |
           set -e
           cp packaging/Capy-Hans.command dist/Capy-Hans.command
           chmod +x dist/Capy-Hans.command
-          for arch in arm64 amd64; do
-            tmp="dist/.pkg-$arch"
-            rm -rf "$tmp" && mkdir -p "$tmp"
-            cp "dist/capy-hans-macos-$arch" packaging/Capy-Hans.command "$tmp/"
-            chmod +x "$tmp"/*
-            ( cd "$tmp" && zip -q -X -r "../Capy-Hans-macos-$arch.zip" . )
-            rm -rf "$tmp"
-          done
-          cd dist && sha256sum capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command > SHA256SUMS && cat SHA256SUMS
+          bash scripts/make-macos-pkg.sh "${{ steps.ver.outputs.version }}" dist
+          cd dist
+          shasum -a 256 capy-hans-* Capy-Hans-*.zip Capy-Hans-*.dmg dict.json Capy-Hans.command > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -75,8 +70,10 @@ jobs:
           generate_release_notes: ${{ github.ref_type == 'tag' }}
           overwrite_files: true
           body: |
-            - **macOS 推荐**：下载 `Capy-Hans-macos-arm64.zip`（Apple Silicon）或 `Capy-Hans-macos-amd64.zip`（Intel）→ 双击解压 → 双击里面的 `Capy-Hans.command`，出中文菜单
-            - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64）
-            - `Capy-Hans.command`：macOS 双击启动器（zip 已自带可执行权限，单独下载则需 `chmod +x`）
+            - **macOS 推荐（双击即用）**：下载 `Capy-Hans-macos-arm64.dmg`（Apple Silicon）或 `Capy-Hans-macos-amd64.dmg`（Intel）→ 双击打开 → 把 `Capy-Hans.app` 拖进「应用程序」→ 双击打开，出中文菜单
+              - 首次打开若提示「无法验证的开发者」：在 `Capy-Hans.app` 上右键 → **打开** 一次即可
+              - 也可下载不含 dmg 的 `Capy-Hans-macos-*.zip`，解压后同样是 `Capy-Hans.app`
+            - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64），Windows 双击 `.exe` 就是中文菜单
+            - `Capy-Hans.command`：macOS 传统双击启动器（需与 macOS 二进制放同一目录）
             - 附 `dict.json`（可编辑词表）与 `SHA256SUMS`
-            - macOS 首次运行若提示「无法验证的开发者」：右键 `Capy-Hans.command` → 打开；仍被拦就在终端执行 `xattr -dr com.apple.quarantine <解压出来的文件夹>`
+            - 恢复英文：菜单选 **7**，或执行 `capy-hans -stop`

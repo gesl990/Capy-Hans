@@ -28,9 +28,13 @@ jobs:
       - name: Check translate.js syntax
         run: node --check assets/translate.js
 
-      - name: Vet and build
+      - name: Translator tests
+        run: node --test tests/
+
+      - name: Go tests, vet and cross builds
         run: |
           go vet ./...
+          go test ./...
           GOOS=darwin  GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
           GOOS=darwin  GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .

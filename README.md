@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/gesl990/Capy-Hans?label=Release&color=blue)](https://github.com/gesl990/Capy-Hans/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/gesl990/Capy-Hans/total?label=Downloads&color=brightgreen)](https://github.com/gesl990/Capy-Hans/releases)
 [![Stars](https://img.shields.io/github/stars/gesl990/Capy-Hans?color=f59e0b)](https://github.com/gesl990/Capy-Hans/stargazers)
-[![CI](https://github.com/gesl990/Capy-Hans/actions/workflows/release.yml/badge.svg)](https://github.com/gesl990/Capy-Hans/actions/workflows/release.yml)
+[![CI](https://github.com/gesl990/Capy-Hans/actions/workflows/ci.yml/badge.svg)](https://github.com/gesl990/Capy-Hans/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-555555)](#下载)
 
 **适配版本**　**Capy `0.13.2`**（Electron 45）
@@ -62,13 +62,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS Apple Silicon（推荐） | `Capy-Hans-macos-arm64.zip` |
-| macOS Intel（推荐） | `Capy-Hans-macos-amd64.zip` |
+| macOS Apple Silicon（推荐） | `Capy-Hans-macos-arm64.dmg`（或同名 `.zip`） |
+| macOS Intel（推荐） | `Capy-Hans-macos-amd64.dmg`（或同名 `.zip`） |
 | macOS 单文件 | `capy-hans-macos-arm64` / `capy-hans-macos-amd64` + `Capy-Hans.command` |
 | Windows x64 | `capy-hans-windows-amd64.exe` |
 | Windows ARM64 | `capy-hans-windows-arm64.exe` |
 
-**macOS 就下 zip**：压缩包里已经放好主程序和 `Capy-Hans.command`，并保留了可执行权限——解压后直接双击 `Capy-Hans.command` 就出菜单。单独下载的裸二进制没有执行权限，双击只会被当文本打开，不要直接点它。
+**macOS 就下 dmg**：双击 dmg，把 `Capy-Hans.app` 拖进「应用程序」，再双击 `Capy-Hans.app` 就会弹出中文菜单。单独下载的裸二进制没有执行权限、又带下载隔离属性，双击确实跑不起来（会被当文本或被 Gatekeeper 拦下），不要直接点它。
 
 每次发布同时附 `dict.json`（可编辑词表）与 `SHA256SUMS`（校验用，`shasum -a 256 -c SHA256SUMS`）。
 
@@ -76,14 +76,14 @@
 
 ## 快速使用
 
-### macOS：双击就行
+### macOS：下 dmg，双击就行
 
-1. 在 Releases 里下载对应架构的 zip：Apple Silicon → `Capy-Hans-macos-arm64.zip`，Intel → `Capy-Hans-macos-amd64.zip`
-2. 双击 zip 解压，得到一个装着 `capy-hans-macos-*` 和 `Capy-Hans.command` 的文件夹（解压到哪里都行，建议「应用程序」）
-3. 双击里面的 `Capy-Hans.command`；首次若提示「无法验证的开发者」，右键它 → **打开**，之后就可以直接双击
-4. 终端里弹出中文菜单，输入数字回车即可
+1. 在 Releases 里下载对应架构的 dmg：Apple Silicon → `Capy-Hans-macos-arm64.dmg`，Intel → `Capy-Hans-macos-amd64.dmg`
+2. 双击 dmg，把里面的 `Capy-Hans.app` 拖进「应用程序」文件夹
+3. 双击 `Capy-Hans.app`；首次若提示「无法验证的开发者」，在它上面右键 → **打开**（只需一次），之后双击即可
+4. 程序会自动在终端里打开中文菜单，输入数字回车即可
 
-不想用终端的话，这一步就是全部：以后每次双击 `Capy-Hans.command` 都会回到菜单。
+不想用 dmg 也可以下载 `Capy-Hans-macos-*.zip`，解压后同为 `Capy-Hans.app`；或者用 `Capy-Hans.command`（需和 macOS 二进制放在同一文件夹）。
 
 手动命令行等价写法：
 
@@ -124,6 +124,7 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 | `-once` | 只注入一次就退出 |
 | `-shortcut` | 在桌面生成启动脚本 |
 | `-daemon` | 后台守护模式（常驻、无菜单，登录自启用它） |
+| `-stop` | 停止后台守护并把当前界面恢复成英文 |
 | `-service <动作>` | 登录自启守护：`install` / `status` / `uninstall` |
 | `-version` | 版本信息 |
 
@@ -200,6 +201,7 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 
 - **会中英混排**：品牌名（GitHub、Slack、Linear…）、模型名、主题名、你的仓库/人名/邮箱/组织 ID 等刻意保留英文；其余漏网文案补 `assets/dict-*.json` 或在程序同目录放 `dict.json` 即可
 - **首次打开新页面有 1–2 秒英文闪动**：注入需要等 React 渲染完成，之后自动替换
+- **macOS 双击的是 `.dmg` 里的 `Capy-Hans.app`**，不是裸二进制；首次打开未签名应用需右键 → 打开一次
 - **需要带调试端口启动**：所以务必用本工具启动 Capy；直接双击官方图标打开的是英文原版
 - **调试端口只监听 127.0.0.1**，但开启期间本机任意程序都能连上来操作页面，用完请关掉工具
 - **代码片段**：MCP/API 页里的示例代码（`export`、`function` 等）属于代码内容，会被跳过不译
@@ -207,17 +209,20 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 
 ## 从源码构建
 
-需要 Go 1.21+（合并词表需要 `python3`）：
+需要 Go 1.21+（词表分片直接嵌入二进制，`go build .` 不需要任何额外步骤）：
 
 ```bash
-./build.sh          # 交叉编译 macOS/Windows 全平台产物到 dist/
+go build .          # 直接编译本机可执行文件
+go test ./...       # Go 单元测试
+node --test tests/  # translate.js 回归测试（需要 Node 20+）
+./build.sh          # 交叉编译全平台产物，并生成 macOS .app / zip / dmg 到 dist/
 ```
 
-或推一个 `v*` 标签 / 在 Actions 里手动 Run workflow，GitHub Actions 会自动构建四平台二进制并发布 Release。
+或推一个 `v*` 标签 / 在 Actions 里手动 Run workflow，GitHub Actions 会自动构建四平台二进制与 macOS dmg 并发布 Release。
 
 ## 贡献
 
-只改文案就改 `assets/dict-*.json`（保持 JSON 合法即可，重复键后出现的分片会覆盖前面的）；改匹配逻辑改 `assets/translate.js`。本地执行 `./build.sh` 会自动合并分片再编译。
+只改文案就改 `assets/dict-*.json`（保持 JSON 合法即可，重复键后出现的分片会覆盖前面的）；改匹配逻辑改 `assets/translate.js` 并同步补 `tests/translate.test.mjs`。本地 `go build .` 会直接嵌入分片，`./build.sh` 还会额外生成发布用的合并词表与 macOS 安装包。
 
 ## 免责声明
 
