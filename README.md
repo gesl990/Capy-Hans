@@ -16,8 +16,7 @@
 
 [效果预览](#效果预览) · [下载](#下载) · [快速使用](#快速使用) · [命令行参数](#命令行参数) · [自定义词表](#自定义词表) · [常见问题](#常见问题)
 
-
-      通过 Chrome 调试协议（CDP）把翻译脚本注入界面，实时替换文案。
+通过 Chrome 调试协议（CDP）把翻译脚本注入界面，实时替换文案。
 
 - **不改包**：`Capy.app` / `Capy.exe` 一个字节都不动，`ElectronAsarIntegrity` 与代码签名保持原样
 - **单文件**：Go 编写，纯标准库，无运行时依赖，下载即用
@@ -63,39 +62,55 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS Apple Silicon | `capy-hans-macos-arm64` |
-| macOS Intel | `capy-hans-macos-amd64` |
+| macOS Apple Silicon | `capy-hans-macos-arm64` + `Capy-Hans.command` |
+| macOS Intel | `capy-hans-macos-amd64` + `Capy-Hans.command` |
 | Windows x64 | `capy-hans-windows-amd64.exe` |
 | Windows ARM64 | `capy-hans-windows-arm64.exe` |
 
+`Capy-Hans.command` 是 macOS 的双击启动器：把它和对应架构的主程序放进同一个文件夹，双击就会出现中文菜单，不用开终端敲命令。
+
 每次发布同时附 `dict.json`（可编辑词表）与 `SHA256SUMS`（校验用，`shasum -a 256 -c SHA256SUMS`）。
 
-没看到包？到 Actions → release → **Run workflow** 手动跑一次，完成后会生成 `latest` 发布页。
+没看到包？到 Actions → release → **Run workflow** 手动跑一次，完成后会重新生成发布页。
 
 ## 快速使用
 
-### macOS
+### macOS：双击就行
+
+1. 在 Releases 里下载 `Capy-Hans.command` 和对应架构的主程序（Apple Silicon → `capy-hans-macos-arm64`，Intel → `capy-hans-macos-amd64`）
+2. 两个文件放进**同一个文件夹**（比如「下载」或「应用程序」子目录）
+3. 右键 `Capy-Hans.command` → **打开**（首次这样绕开「无法验证的开发者」；之后直接双击即可）
+4. 终端里弹出中文菜单，输入数字回车即可
+
+不想用终端的话，这一步就是全部：以后每次双击 `Capy-Hans.command` 都会回到菜单。
+
+手动命令行等价写法：
 
 ```bash
 chmod +x capy-hans-macos-arm64        # Intel 机器换成 amd64
 xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，去掉下载隔离属性
-./capy-hans-macos-arm64
+./capy-hans-macos-arm64               # 不带参数运行 = 中文菜单
 ```
 
-### Windows
+### Windows：双击 exe
 
-```powershell
-capy-hans-windows-amd64.exe
+双击 `capy-hans-windows-amd64.exe`，弹出的窗口里同样是中文菜单；也可以先 `Unblock-File .\capy-hans-windows-amd64.exe` 再双击。
+
+### 菜单里有什么
+
+```
+ 1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
+ 2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
+ 3) 卸载登录自启      停止守护并删除自启项
+ 4) 创建桌面快捷方式  在桌面生成一键启动脚本
+ 5) 查看守护状态
+ 6) 版本信息
+ 0) 退出
 ```
 
-首次运行会自动：退出正在运行的 Capy → 带 `--remote-debugging-port=9333` 重新启动 → 持续注入中文。
-想回英文：`Ctrl+C` 结束工具，再正常打开 Capy 即可（原包从未被改）。
+选 **1** 会自动：退出正在运行的 Capy → 带 `--remote-debugging-port=9333` 重新启动 → 持续注入中文。想回英文：`Ctrl+C` 结束工具，再正常打开 Capy 即可（原包从未被改）。
 
-生成桌面一键启动图标（macOS 为 `.command`，Windows 为 `.bat`）：
-
-```bash
-capy-hans -shortcut
-```
+选 **2** 是「装一次，以后忘了它」：macOS 写入 `~/Library/LaunchAgents/ai.capy.hans.plist`（登录后自动在后台守护，日志在 `~/Library/Logs/capy-hans.log`），Windows 写入启动文件夹的 `capy-hans.bat`。装上以后**直接点官方 Capy 图标也会被自动接管汉化**——守护进程发现 Capy 没有调试端口，会自己重启它并注入。
 
 ## 命令行参数
 
@@ -106,6 +121,8 @@ capy-hans -shortcut
 | `-dict <文件>` | 追加词表（JSON），与内置词表合并；也可直接把 `dict.json` 放在程序同目录 |
 | `-once` | 只注入一次就退出 |
 | `-shortcut` | 在桌面生成启动脚本 |
+| `-daemon` | 后台守护模式（常驻、无菜单，登录自启用它） |
+| `-service <动作>` | 登录自启守护：`install` / `status` / `uninstall` |
 | `-version` | 版本信息 |
 
 ## 自定义词表
@@ -153,14 +170,14 @@ capy-hans -shortcut
                                         跳过 textarea / input / [contenteditable] / pre / code / .prose / .markdown
 ```
 
-守护循环每 1.5 秒巡查一次：新开标签页、切换路由、刷新后都会自动补注入；注入版本按「词表 + 脚本」的哈希判断，词表一改就重扫。
+守护循环每 1.5 秒巡查一次：新开标签页、切换路由、刷新后都会自动补注入；注入版本按「词表 + 脚本」的哈希判断，词表一改就重扫。调试端口断开（Capy 被关掉或没带端口启动）时会自动重新拉起 Capy，所以登录自启装好以后不用再手动开工具。
 
 注入脚本用 `setTimeout` 而不是 `requestAnimationFrame` 安排刷新，并每 4 秒全量补扫一次——窗口在后台被节流时也能把设置页这类整页文案翻完。
 
 ## 常见问题
 
 **双击打开还是英文？**
-工具只是「带着调试端口启动 Capy」，必须用本工具（或它生成的快捷方式）启动才会注入；直接双击官方图标打开的是原版。
+工具只是「带着调试端口启动 Capy」，必须用本工具启动才会注入。两种做法：双击 `Capy-Hans.command`（macOS）/ `capy-hans-windows-amd64.exe`（Windows）再选 1；或者菜单里选 2 装一次登录自启，之后点官方图标也会自动汉化。
 
 **macOS 提示「无法验证开发者」/ 已损坏？**
 CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文件>`，再 `chmod +x` 运行。若仍被拦，可在「系统设置 → 隐私与安全性」里点「仍要打开」。
@@ -175,7 +192,7 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 可以，词表是纯 JSON，`-dict` 传入自己的映射表即可（键为英文原文）。
 
 **怎么彻底卸载？**
-结束工具进程、删掉二进制与快捷方式即可；Capy 侧无需任何还原操作。
+菜单选 3（或 `capy-hans -service uninstall`）卸掉自启守护，再删掉二进制、`.command` / `.bat` 与桌面快捷方式即可；Capy 侧无需任何还原操作。
 
 ## 已知限制
 
@@ -213,4 +230,6 @@ License: MIT.
 
 ---
 
-如果这个工具对你有帮助，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕：[qr.alipay.com/2m612658xxffqij536kgddb](https://qr.alipay.com/2m612658xxffqij536kgddb)。
+如果这个工具帮你省去了啃英文界面的时间，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
+
+![支付宝打赏二维码](docs/images/reward-alipay.svg)
