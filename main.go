@@ -40,7 +40,7 @@ import (
 	"time"
 )
 
-const version = "1.2.1"
+const version = "1.3.0"
 
 //go:embed assets/translate.js
 var translateJS string

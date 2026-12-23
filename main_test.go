@@ -12,8 +12,8 @@ func TestEmbeddedDict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embeddedDict: %v", err)
 	}
-	if len(dict) != 1372 {
-		t.Fatalf("期望 1372 条内置词条，实际 %d 条", len(dict))
+	if len(dict) != 4123 {
+		t.Fatalf("期望 4123 条内置词条，实际 %d 条", len(dict))
 	}
 	for k, v := range dict {
 		if strings.TrimSpace(k) == "" || strings.TrimSpace(v) == "" {
@@ -37,7 +37,7 @@ func TestLoadDictOverride(t *testing.T) {
 	if dict["New thread"] != "我的对话" {
 		t.Fatalf("外部词表未覆盖内置词条: %q", dict["New thread"])
 	}
-	if dict["My Custom"] != "自定义" || len(dict) != 1373 {
+	if dict["My Custom"] != "自定义" || len(dict) != 4124 {
 		t.Fatalf("外部词条未合并: %q, 共 %d 条", dict["My Custom"], len(dict))
 	}
 }

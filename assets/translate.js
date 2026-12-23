@@ -84,6 +84,16 @@
       return `${MONTHS.indexOf(m[1]) + 1} 月 ${parseInt(m[2], 10)} 日 – ${MONTHS.indexOf(m[3]) + 1} 月 ${parseInt(m[4], 10)} 日`;
     }],
     [/^([A-Z][a-z]{2}) (\d{4})$/, (m) => `${m[2]} 年 ${MONTHS.indexOf(m[1]) + 1} 月`],
+    [/^Paired device · (.+)$/, (m) => `已配对设备 · ${fromDict(m[1]) || m[1]}`],
+    [/^Machine, (.+), worktree$/, (m) => `机器：${fromDict(m[1]) || m[1]}，工作树`],
+    [/^(.+), worktree$/, (m) => `${fromDict(m[1]) || m[1]}，工作树`],
+    [/^Thread usage, (.+) tokens$/, (m) => `对话用量，${m[1]} 个令牌`],
+    [/^(.+) of (.+) token budget used, (\d+)%$/, (m) => `已用 ${m[1]} / ${m[2]} 令牌预算（${m[3]}%）`],
+    [/^#(\d+) merged$/, (m) => `#${m[1]} 已合并`],
+    [/^Preview Image #?(\d+)$/i, (m) => `预览图片 ${m[1]}`],
+    [/^Open Image #?(\d+): (.+)$/i, (m) => `打开图片 ${m[1]}：${m[2]}`],
+    [/^Image #(\d+)$/, (m) => `图片 #${m[1]}`],
+    [/^Jump to message: (.+)$/, (m) => `跳到消息：${fromDict(m[1]) || m[1]}`],
   ];
 
   // 组合式文案：把 "A, B" 拆开分别翻译

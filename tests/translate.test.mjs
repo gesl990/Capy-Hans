@@ -111,7 +111,9 @@ test('动态规则：计数、相对时间、日期、快捷键句', () => {
     '12 threads', '3m ago', '(Recommended)', 'Settings:',
     'Dec 23, 10:27 PM', 'Nov 24 – Dec 23', 'Wednesday, Dec 24, 2025 (Asia/Shanghai), 0 touches',
     'Jump to sidebar thread 1–9', 'Threads from Slack, Desktop app', 'Edit shortcut for Open settings',
-    'Everyone at Acme',
+    'Everyone at Acme', 'Paired device · Mac Pro', 'Machine, Mac Pro, worktree', 'Thread usage, 13M tokens',
+    '171.8K of 400K token budget used, 43%', '#1 merged', 'Preview Image #2', 'Open Image #2: image.png',
+    'Jump to message: User message',
   ].map((t) => el('div', {}, t));
   const { textOf } = inject(...nodes);
   const got = nodes.map(textOf);
@@ -119,7 +121,9 @@ test('动态规则：计数、相对时间、日期、快捷键句', () => {
     '12 个对话', '3 分钟前', '（推荐）', '设置：',
     '12 月 23 日 22:27', '11 月 24 日 – 12 月 23 日', '周三，2025 年 12 月 24 日（Asia/Shanghai），0 次触碰',
     '跳到侧边栏第 1–9 个对话', '来自Slack的对话，桌面应用', '编辑「打开设置」的快捷键',
-    'Acme 的所有人',
+    'Acme 的所有人', '已配对设备 · Mac Pro', '机器：Mac Pro，工作树', '对话用量，13M 个令牌',
+    '已用 171.8K / 400K 令牌预算（43%）', '#1 已合并', '预览图片 2', '打开图片 2：image.png',
+    '跳到消息：用户消息',
   ]);
 });
 

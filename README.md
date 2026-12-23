@@ -4,7 +4,7 @@
 
 专为 **Capy 桌面端**（macOS / Windows）做的**零改包**简体中文汉化工具
 
-双击即用 · 单文件开箱即用 · 无需 Node.js / Python · 不破坏官方签名与公证 · 词表 1372 条
+双击即用 · 单文件开箱即用 · 无需 Node.js / Python · 不破坏官方签名与公证 · 词表 4123 条
 
 [![Release](https://img.shields.io/github/v/release/gesl990/Capy-Hans?label=Release&color=blue)](https://github.com/gesl990/Capy-Hans/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/gesl990/Capy-Hans/total?label=Downloads&color=brightgreen)](https://github.com/gesl990/Capy-Hans/releases)
@@ -130,9 +130,9 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 
 ## 自定义词表
 
-内置词表现有 **1372 条**，覆盖侧边栏、对话页、下载面板、探索、云盘，以及设置的 30 个分页（常规/外观/个人资料/安全/推荐/实验/通知/快捷键/模型/项目/MCP/集成/云凭据/API/设备/导入/指令/技能/对话/Git/评审/仓库/组织/账单/用量/活动/审计…）。
+内置词表现有 **4123 条**，覆盖侧边栏、对话页、下载面板、探索、云盘，以及设置的 30 个分页（常规/外观/个人资料/安全/推荐/实验/通知/快捷键/模型/项目/MCP/集成/云凭据/API/设备/导入/指令/技能/对话/Git/评审/仓库/组织/账单/用量/活动/审计…）。
 
-词表在仓库里按 `assets/dict-01.json` … `assets/dict-09.json` 分片存放（便于 PR 只改一小块），`build.sh` 与 GitHub Actions 会自动合并成 `assets/dict.json` 再嵌入二进制；发版时也会在 `dist/` 里附一份合并后的 `dict.json` 供你直接改。
+词表在仓库里按 `assets/dict-01.json` … `assets/dict-13.json` 分片存放（便于 PR 只改一小块），`build.sh` 与 GitHub Actions 会自动合并成 `assets/dict.json` 再嵌入二进制；发版时也会在 `dist/` 里附一份合并后的 `dict.json` 供你直接改。
 
 它是「英文原文 → 中文」的匹配表，放在程序同目录即可自动叠加，或用 `-dict` 指定：
 
@@ -231,7 +231,7 @@ node --test tests/  # translate.js 回归测试（需要 Node 20+）
 ## English
 
 Capy-Hans is a single-binary, cross-platform runtime localization tool for the Capy desktop app (macOS & Windows).
-It launches Capy with a Chrome DevTools Protocol port, injects a translator into the renderer, and translates UI strings only — leaving `app.asar`, code signature and notarization untouched. The dictionary (`assets/dict-*.json`, 1372 entries) is fully open for contributions.
+It launches Capy with a Chrome DevTools Protocol port, injects a translator into the renderer, and translates UI strings only — leaving `app.asar`, code signature and notarization untouched. The dictionary (`assets/dict-*.json`, 4123 entries) is fully open for contributions.
 
 License: MIT.
 
