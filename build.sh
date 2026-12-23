@@ -7,15 +7,7 @@ GO=${GO:-go}
 mkdir -p dist
 
 # 1) 把 assets/dict-*.json 分片合并成内置词表 assets/dict.json（不入库，供 go:embed）
-python3 - <<'EOS'
-import json, glob, collections
-out = collections.OrderedDict()
-for p in sorted(glob.glob('assets/dict-*.json')):
-    out.update(json.load(open(p, encoding='utf8'), object_pairs_hook=collections.OrderedDict))
-with open('assets/dict.json', 'w', encoding='utf8') as f:
-    json.dump(out, f, ensure_ascii=False, indent=2)
-print('词表分片合并：', len(out), '条')
-EOS
+python3 scripts/merge-dict.py
 
 build() {
   local os=$1 arch=$2 out=$3

@@ -13,21 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
 
       - name: Merge dictionary parts
-        run: |
-          python3 -c "
-import json, glob, collections
-out = collections.OrderedDict()
-for p in sorted(glob.glob('assets/dict-*.json')):
-    out.update(json.load(open(p, encoding='utf8'), object_pairs_hook=collections.OrderedDict))
-with open('assets/dict.json', 'w', encoding='utf8') as f:
-    json.dump(out, f, ensure_ascii=False, indent=2)
-print('词表', len(out), '条')
-"
+        run: python3 scripts/merge-dict.py
 
       - name: Build
         run: |
