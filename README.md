@@ -6,9 +6,22 @@
 - **不改包**：`Capy.app` / `Capy.exe` 一个字节都不动，`ElectronAsarIntegrity` 与代码签名保持原样
 - **单文件**：Go 编写，纯标准库，无运行时依赖，下载即用
 - **升级基本免维护**：官方更新后重新跑一次即可，词表未覆盖的新文案补词表就行
-- **正文严格隔离**：只翻译界面文本，输入框、代码块、AI 回复正文一律跳过
+- **正文隔离**：只翻界面文本，输入框、代码块、AI 回复正文一律跳过
 
-已实测：**macOS（Capy 0.13.2）**。Windows 版按同一协议实现并随仓库构建，尚未在真机回归，欢迎反馈 Issue。
+已实测：**macOS（Capy 0.13.2）**。Windows 版按同一协议实现并随仓库自动构建，尚未在真机回归，欢迎提 Issue。
+
+## 下载
+
+在 [Releases](../../releases) 页下载对应平台文件：
+
+| 平台 | 文件 |
+| --- | --- |
+| macOS Apple Silicon | `capy-hans-macos-arm64` |
+| macOS Intel | `capy-hans-macos-amd64` |
+| Windows x64 | `capy-hans-windows-amd64.exe` |
+| Windows ARM64 | `capy-hans-windows-arm64.exe` |
+
+没看到包？到 Actions → release → **Run workflow** 手动跑一次，完成后会生成 `latest` 发布页。
 
 ## 快速开始
 
@@ -88,7 +101,7 @@ capy-hans -shortcut
 ./build.sh          # 交叉编译 macOS/Windows 全平台产物到 dist/
 ```
 
-或推一个 `v*` 标签，GitHub Actions 会自动构建四平台二进制并发布 Release。
+或推一个 `v*` 标签 / 在 Actions 里手动 Run workflow，GitHub Actions 会自动构建四平台二进制并发布 Release。
 
 ## 免责声明
 
