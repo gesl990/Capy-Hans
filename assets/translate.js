@@ -4,10 +4,10 @@
   const VER = window.__CAPY_ZH_VER || '0';
   if (!DICT || !Object.keys(DICT).length) return 'no-dict';
   if (window.__capyZhInstalled && window.__capyZhInstalled.ver === VER) return 'already';
-  // 词表更新后重新扇描：先撤掉旧观察器
+  // 词表更新后重新扫描：先撤掉旧观察器
   if (window.__capyZhObs) { try { window.__capyZhObs.disconnect(); } catch (e) {} }
 
-  // 只翻译界面元素，缝不碊输入区、代码、正文
+  // 只翻译界面元素，绝不碰输入区、代码、正文
   const SKIP = 'textarea,input,pre,code,kbd,samp,[contenteditable],[role="textbox"],.prose,.markdown,[data-capy-no-translate]';
 
   const lookup = (key) => Object.prototype.hasOwnProperty.call(DICT, key) ? DICT[key] : null;
