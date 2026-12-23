@@ -21,6 +21,8 @@ build windows amd64 capy-hans-windows-amd64.exe
 build windows arm64 capy-hans-windows-arm64.exe
 
 cp assets/dict.json dist/dict.json
-( cd dist && shasum -a 256 capy-hans-* dict.json > SHA256SUMS 2>/dev/null || sha256sum capy-hans-* dict.json > SHA256SUMS )
+cp packaging/Capy-Hans.command dist/Capy-Hans.command
+chmod +x dist/Capy-Hans.command
+( cd dist && shasum -a 256 capy-hans-* dict.json Capy-Hans.command > SHA256SUMS 2>/dev/null || sha256sum capy-hans-* dict.json Capy-Hans.command > SHA256SUMS )
 echo "完成，见 dist/"
 ls -lh dist

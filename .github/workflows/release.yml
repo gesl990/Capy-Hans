@@ -3,6 +3,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,18 @@ jobs:
         with:
           go-version: "1.24"
 
+      - name: Resolve version tag
+        id: ver
+        run: |
+          set -e
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(grep -oE 'const version = "[0-9]+\.[0-9]+\.[0-9]+"' main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "resolved tag => ${TAG}"
+
       - name: Merge dictionary parts
         run: python3 scripts/merge-dict.py
 
@@ -31,7 +44,13 @@ jobs:
           build windows amd64 capy-hans-windows-amd64.exe
           build windows arm64 capy-hans-windows-arm64.exe
           cp assets/dict.json dist/dict.json
-          cd dist && sha256sum capy-hans-* dict.json > SHA256SUMS && cat SHA256SUMS
+
+      - name: Package macOS launcher
+        run: |
+          set -e
+          cp packaging/Capy-Hans.command dist/Capy-Hans.command
+          chmod +x dist/Capy-Hans.command
+          cd dist && sha256sum capy-hans-* dict.json Capy-Hans.command > SHA256SUMS && cat SHA256SUMS
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -42,13 +61,13 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && 'latest' || github.ref_name }}
-          name: ${{ github.event_name == 'workflow_dispatch' && 'Latest build' || github.ref_name }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
           files: dist/*
-          generate_release_notes: ${{ github.event_name != 'workflow_dispatch' }}
+          generate_release_notes: ${{ github.ref_type == 'tag' }}
           overwrite_files: true
-          append_body: true
           body: |
             - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64）
+            - `Capy-Hans.command`：macOS 双击启动器，和对应主程序放同一文件夹后双击，出中文菜单
             - 附 `dict.json`（可编辑词表）与 `SHA256SUMS`
-            - macOS 首次运行：`chmod +x` 后 `xattr -d com.apple.quarantine <文件>`
+            - macOS 首次运行：把主程序和 `Capy-Hans.command` 放同一文件夹，右键 `Capy-Hans.command` → 打开（或 `chmod +x` 后 `xattr -d com.apple.quarantine`）
