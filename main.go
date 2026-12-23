@@ -9,6 +9,7 @@
 //	capy-hans -once          只注入一次，不常驻
 //	capy-hans -shortcut      在桌面生成一键启动脚本
 //	capy-hans -daemon        后台守护模式（常驻、无菜单，适合登录自启）
+//	capy-hans -stop          停止守护并恢复英文界面
 //	capy-hans -service <动作> 登录自启守护：install | status | uninstall
 //	capy-hans -version       版本
 package main
@@ -17,7 +18,7 @@ import (
 	"bufio"
 	"crypto/rand"
 	"crypto/sha1"
-	_ "embed"
+	"embed"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -25,29 +26,44 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 //go:embed assets/translate.js
 var translateJS string
 
-//go:embed assets/dict.json
-var embeddedDict []byte
+//go:embed assets/dict-*.json
+var dictFS embed.FS
 
 type target struct {
 	Type                 string `json:"type"`
 	Title                string `json:"title"`
 	URL                  string `json:"url"`
 	WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+}
+
+var sigCh = make(chan os.Signal, 1)
+
+func sigReceived() bool {
+	select {
+	case <-sigCh:
+		return true
+	default:
+		return false
+	}
 }
 
 func main() {
@@ -59,12 +75,23 @@ func main() {
 		shortcut = flag.Bool("shortcut", false, "在桌面生成一键启动脚本")
 		service  = flag.String("service", "", "登录自启守护：install | status | uninstall")
 		daemon   = flag.Bool("daemon", false, "后台守护模式（常驻、无菜单）")
+		stop     = flag.Bool("stop", false, "停止守护并恢复英文界面")
 		ver      = flag.Bool("version", false, "显示版本")
 	)
 	flag.Parse()
 
 	if *ver {
 		fmt.Printf("capy-hans %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		return
+	}
+
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+
+	if *stop {
+		if err := stopCommand(*port); err != nil {
+			fmt.Println("停止失败:", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -86,6 +113,11 @@ func main() {
 
 	if *daemon {
 		runDaemon(*port, *appFlag, *dictPath)
+		return
+	}
+
+	// 从 Finder 双击 Capy-Hans.app 或裸二进制时没有终端，自动在终端里重开自己
+	if flag.NFlag() == 0 && !isTTY() && relaunchInTerminal() {
 		return
 	}
 
@@ -114,6 +146,7 @@ func isTTY() bool {
 func interactiveMenu(port int) {
 	fmt.Printf("\nCapy-Hans %s — Capy 桌面端简体中文汉化（零改包 · CDP 注入）\n", version)
 	fmt.Printf("平台：%s/%s    调试端口：%d\n", runtime.GOOS, runtime.GOARCH, port)
+	reader := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Print(`
 请选择操作（输入数字后回车）：
@@ -123,9 +156,9 @@ func interactiveMenu(port int) {
   4) 创建桌面快捷方式  在桌面生成一键启动脚本
   5) 查看守护状态
   6) 版本信息
+  7) 恢复英文          停止守护并还原当前界面
   0) 退出
 > `)
-		reader := bufio.NewReader(os.Stdin)
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			return
@@ -153,21 +186,33 @@ func interactiveMenu(port int) {
 			}
 		case "6":
 			fmt.Printf("capy-hans %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		case "7":
+			if err := stopCommand(port); err != nil {
+				fmt.Println("还原失败:", err)
+			}
 		case "0", "q", "Q", "exit":
 			return
 		default:
-			fmt.Println("无效选项，请输入 0-6。")
+			fmt.Println("无效选项，请输入 0-7。")
 		}
 	}
 }
 
 // runDaemon 后台守护：不读键盘，Capy 一启动就接管，退出后自动等待下一次
 func runDaemon(port int, appFlag, dictPath string) {
+	writePid()
+	defer removePid()
 	fmt.Printf("[%s] 守护模式启动（端口 %d）\n", time.Now().Format("2006-01-02 15:04:05"), port)
 	for {
+		if sigReceived() {
+			return
+		}
 		if err := runInject(port, appFlag, dictPath, false); err != nil {
 			fmt.Printf("[%s] %v；3 秒后重试\n", time.Now().Format("15:04:05"), err)
 			time.Sleep(3 * time.Second)
+		}
+		if sigReceived() {
+			return
 		}
 	}
 }
@@ -209,9 +254,15 @@ func runInject(port int, appFlag, dictPath string, once bool) error {
 		return err
 	}
 
-	fmt.Printf("词表 %d 条，开始注入（Ctrl+C 结束）\n", len(dict))
+	fmt.Printf("词表 %d 条，开始注入（Ctrl+C 结束并恢复英文）\n", len(dict))
 	injected := 0
 	for {
+		if sigReceived() {
+			if n, err := restoreAll(port); err == nil {
+				fmt.Printf("已退出汉化，%d 个页面已恢复英文\n", n)
+			}
+			return nil
+		}
 		if !portAlive(port) {
 			if once {
 				return errors.New("调试端口已关闭")
@@ -238,6 +289,71 @@ func runInject(port int, appFlag, dictPath string, once bool) error {
 	}
 }
 
+// stopCommand 停止后台守护并把当前页面还原成英文
+func stopCommand(port int) error {
+	if pid := readPid(); pid > 0 {
+		terminateProcess(pid)
+		removePid()
+		time.Sleep(300 * time.Millisecond)
+		fmt.Println("已停止后台守护。")
+	}
+	n, err := restoreAll(port)
+	if err != nil {
+		fmt.Println("当前没有正在运行的汉化会话。")
+		return nil
+	}
+	fmt.Printf("已恢复 %d 个页面的英文界面。\n", n)
+	return nil
+}
+
+func restoreAll(port int) (int, error) {
+	ts, err := listTargets(port)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, t := range ts {
+		if !isCapyPage(t) {
+			continue
+		}
+		v, err := wsEval(t.WebSocketDebuggerURL, `(window.__capyZhRestore ? window.__capyZhRestore() : 'none')`)
+		if err != nil {
+			continue
+		}
+		if s, ok := v.(string); ok && s == "restored" {
+			n++
+		}
+	}
+	return n, nil
+}
+
+/* ---------------- 词表与注入负载 ---------------- */
+
+// embeddedDict 把 assets/dict-*.json 分片按文件名顺序合并，分片直接嵌入二进制，
+// 这样全新 clone 后直接 go build 也能成功，不依赖额外的合并脚本。
+func embeddedDict() (map[string]string, error) {
+	files, err := fs.Glob(dictFS, "assets/dict-*.json")
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	dict := map[string]string{}
+	for _, name := range files {
+		b, err := dictFS.ReadFile(name)
+		if err != nil {
+			return nil, err
+		}
+		part := map[string]string{}
+		if err := json.Unmarshal(b, &part); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		for k, v := range part {
+			dict[k] = v
+		}
+	}
+	return dict, nil
+}
+
 // buildPayload 合并词表并生成注入用脚本
 func buildPayload(dictPath string) (map[string]string, string, string, error) {
 	dict, err := loadDict(dictPath)
@@ -262,8 +378,8 @@ func mustJSON(v any) string {
 }
 
 func loadDict(extra string) (map[string]string, error) {
-	dict := map[string]string{}
-	if err := json.Unmarshal(embeddedDict, &dict); err != nil {
+	dict, err := embeddedDict()
+	if err != nil {
 		return nil, err
 	}
 	if extra == "" {
@@ -313,7 +429,6 @@ func findApp() string {
 		`Capy\current\Capy.exe`,
 		`Programs\Capy\Capy.exe`,
 		`Programs\capy-desktop\Capy.exe`,
-		`Capy\Capy.exe`,
 	}
 	for _, r := range roots {
 		for _, rel := range rels {
@@ -366,6 +481,11 @@ func listTargets(port int) ([]target, error) {
 	return ts, nil
 }
 
+// isCapyPage 只接管 Capy 自身的页面，避免误注入到外部网页或开发者工具
+func isCapyPage(t target) bool {
+	return t.Type == "page" && t.WebSocketDebuggerURL != "" && strings.HasPrefix(t.URL, "capy://")
+}
+
 func tick(port int, payload, ver string) (int, error) {
 	ts, err := listTargets(port)
 	if err != nil {
@@ -373,10 +493,7 @@ func tick(port int, payload, ver string) (int, error) {
 	}
 	n := 0
 	for _, t := range ts {
-		if t.Type != "page" || t.WebSocketDebuggerURL == "" {
-			continue
-		}
-		if !strings.HasPrefix(t.URL, "capy://") && !strings.Contains(t.URL, "capy") {
+		if !isCapyPage(t) {
 			continue
 		}
 		probe := fmt.Sprintf(`(window.__capyZhInstalled && window.__capyZhInstalled.ver === %q) ? 1 : 0`, ver)
@@ -392,6 +509,39 @@ func tick(port int, payload, ver string) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+/* ---------------- 守护进程 pid 文件 ---------------- */
+
+func pidFilePath() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "capy-hans.pid")
+}
+
+func writePid() {
+	if err := os.WriteFile(pidFilePath(), []byte(fmt.Sprint(os.Getpid())), 0o644); err != nil {
+		fmt.Println("写入 pid 文件失败:", err)
+	}
+}
+
+func removePid() {
+	os.Remove(pidFilePath())
+}
+
+func readPid() int {
+	b, err := os.ReadFile(pidFilePath())
+	if err != nil {
+		return 0
+	}
+	pid := 0
+	fmt.Sscanf(strings.TrimSpace(string(b)), "%d", &pid)
+	if pid <= 0 || pid == os.Getpid() {
+		return 0
+	}
+	return pid
 }
 
 /* ---------------- 极简 WebSocket 客户端（仅用于 CDP，无第三方依赖） ---------------- */
