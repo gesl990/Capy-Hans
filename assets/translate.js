@@ -17,7 +17,7 @@
     if (!el) return true;
     if (el.closest(SKIP)) return true;
     const tag = el.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TITLE' && false) return true;
+    if (tag === 'SCRIPT' || tag === 'STYLE') return true;
     return false;
   }
 
@@ -67,9 +67,7 @@
   function flush() {
     scheduled = false;
     for (const n of pending) {
-      try {
-        if (n.isConnected) translateTree(n.nodeType === 3 ? n : n);
-      } catch (e) {}
+      try { if (n.isConnected) translateTree(n); } catch (e) {}
     }
     pending.clear();
   }
