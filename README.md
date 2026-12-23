@@ -230,6 +230,6 @@ License: MIT.
 
 ---
 
-如果这个工具帮你省去了啃英文界面的时间，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
+如果这个工具能为您提供便利，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
 
 <img src="docs/images/reward-alipay.png" width="260" alt="支付宝收款码">
