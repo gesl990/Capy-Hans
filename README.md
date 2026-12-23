@@ -4,7 +4,7 @@
 
 专为 **Capy 桌面端**（macOS / Windows）做的**零改包**简体中文汉化工具
 
-单文件开箱即用 · 无需 Node.js / Python · 不破坏官方签名与公证 · 词表 1372 条
+双击即用 · 单文件开箱即用 · 无需 Node.js / Python · 不破坏官方签名与公证 · 词表 1372 条
 
 [![Release](https://img.shields.io/github/v/release/gesl990/Capy-Hans?label=Release&color=blue)](https://github.com/gesl990/Capy-Hans/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/gesl990/Capy-Hans/total?label=Downloads&color=brightgreen)](https://github.com/gesl990/Capy-Hans/releases)
@@ -62,13 +62,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS Apple Silicon（推荐） | `Capy-Hans-macos-arm64.dmg`（或同名 `.zip`） |
-| macOS Intel（推荐） | `Capy-Hans-macos-amd64.dmg`（或同名 `.zip`） |
+| macOS Apple Silicon（推荐） | `Capy-Hans-macos-arm64.zip`（内含 `Capy-Hans.app`） |
+| macOS Intel（推荐） | `Capy-Hans-macos-amd64.zip`（内含 `Capy-Hans.app`） |
 | macOS 单文件 | `capy-hans-macos-arm64` / `capy-hans-macos-amd64` + `Capy-Hans.command` |
 | Windows x64 | `capy-hans-windows-amd64.exe` |
 | Windows ARM64 | `capy-hans-windows-arm64.exe` |
 
-**macOS 就下 dmg**：双击 dmg，把 `Capy-Hans.app` 拖进「应用程序」，再双击 `Capy-Hans.app` 就会弹出中文菜单。单独下载的裸二进制没有执行权限、又带下载隔离属性，双击确实跑不起来（会被当文本或被 Gatekeeper 拦下），不要直接点它。
+**macOS 就下 zip**：解压后得到 `Capy-Hans.app`，双击它就会在终端弹出中文菜单（首次需右键 → 打开一次）。单独下载的裸二进制没有执行权限、又带下载隔离属性，双击确实跑不起来（会被当文本或被 Gatekeeper 拦下），不要直接点它。
 
 每次发布同时附 `dict.json`（可编辑词表）与 `SHA256SUMS`（校验用，`shasum -a 256 -c SHA256SUMS`）。
 
@@ -76,14 +76,14 @@
 
 ## 快速使用
 
-### macOS：下 dmg，双击就行
+### macOS：解压 zip，双击就行
 
-1. 在 Releases 里下载对应架构的 dmg：Apple Silicon → `Capy-Hans-macos-arm64.dmg`，Intel → `Capy-Hans-macos-amd64.dmg`
-2. 双击 dmg，把里面的 `Capy-Hans.app` 拖进「应用程序」文件夹
+1. 在 Releases 里下载对应架构的 zip：Apple Silicon → `Capy-Hans-macos-arm64.zip`，Intel → `Capy-Hans-macos-amd64.zip`
+2. 解压得到 `Capy-Hans.app`，拖进「应用程序」文件夹
 3. 双击 `Capy-Hans.app`；首次若提示「无法验证的开发者」，在它上面右键 → **打开**（只需一次），之后双击即可
 4. 程序会自动在终端里打开中文菜单，输入数字回车即可
 
-不想用 dmg 也可以下载 `Capy-Hans-macos-*.zip`，解压后同为 `Capy-Hans.app`；或者用 `Capy-Hans.command`（需和 macOS 二进制放在同一文件夹）。
+也可以沿用旧方式：`Capy-Hans.command`（需和 macOS 二进制放在同一文件夹）。
 
 手动命令行等价写法：
 
@@ -201,7 +201,7 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 
 - **会中英混排**：品牌名（GitHub、Slack、Linear…）、模型名、主题名、你的仓库/人名/邮箱/组织 ID 等刻意保留英文；其余漏网文案补 `assets/dict-*.json` 或在程序同目录放 `dict.json` 即可
 - **首次打开新页面有 1–2 秒英文闪动**：注入需要等 React 渲染完成，之后自动替换
-- **macOS 双击的是 `.dmg` 里的 `Capy-Hans.app`**，不是裸二进制；首次打开未签名应用需右键 → 打开一次
+- **macOS 双击的是 `Capy-Hans.app`**，不是裸二进制；首次打开未签名应用需右键 → 打开一次
 - **需要带调试端口启动**：所以务必用本工具启动 Capy；直接双击官方图标打开的是英文原版
 - **调试端口只监听 127.0.0.1**，但开启期间本机任意程序都能连上来操作页面，用完请关掉工具
 - **代码片段**：MCP/API 页里的示例代码（`export`、`function` 等）属于代码内容，会被跳过不译
@@ -215,10 +215,10 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 go build .          # 直接编译本机可执行文件
 go test ./...       # Go 单元测试
 node --test tests/  # translate.js 回归测试（需要 Node 20+）
-./build.sh          # 交叉编译全平台产物，并生成 macOS .app / zip / dmg 到 dist/
+./build.sh          # 交叉编译全平台产物，并生成 macOS .app / zip（macOS 上还会生成 dmg）到 dist/
 ```
 
-或推一个 `v*` 标签 / 在 Actions 里手动 Run workflow，GitHub Actions 会自动构建四平台二进制与 macOS dmg 并发布 Release。
+或推一个 `v*` 标签 / 在 Actions 里手动 Run workflow，GitHub Actions 会自动构建四平台二进制与 macOS `.app` 包并发布 Release。
 
 ## 贡献
 

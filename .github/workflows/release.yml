@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -45,14 +45,14 @@ jobs:
           build windows arm64 capy-hans-windows-arm64.exe
           cp assets/dict.json dist/dict.json
 
-      - name: Package macOS app and dmg
+      - name: Package macOS app bundle
         run: |
           set -e
           cp packaging/Capy-Hans.command dist/Capy-Hans.command
           chmod +x dist/Capy-Hans.command
           bash scripts/make-macos-pkg.sh "${{ steps.ver.outputs.version }}" dist
           cd dist
-          shasum -a 256 capy-hans-* Capy-Hans-*.zip Capy-Hans-*.dmg dict.json Capy-Hans.command > SHA256SUMS
+          (shasum -a 256 capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command 2>/dev/null || sha256sum capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command) > SHA256SUMS
           cat SHA256SUMS
 
       - name: Upload artifacts
@@ -70,9 +70,8 @@ jobs:
           generate_release_notes: ${{ github.ref_type == 'tag' }}
           overwrite_files: true
           body: |
-            - **macOS 推荐（双击即用）**：下载 `Capy-Hans-macos-arm64.dmg`（Apple Silicon）或 `Capy-Hans-macos-amd64.dmg`（Intel）→ 双击打开 → 把 `Capy-Hans.app` 拖进「应用程序」→ 双击打开，出中文菜单
+            - **macOS 推荐（双击即用）**：下载 `Capy-Hans-macos-arm64.zip`（Apple Silicon）或 `Capy-Hans-macos-amd64.zip`（Intel）→ 解压得到 `Capy-Hans.app` → 拖进「应用程序」→ 双击打开，出中文菜单
               - 首次打开若提示「无法验证的开发者」：在 `Capy-Hans.app` 上右键 → **打开** 一次即可
-              - 也可下载不含 dmg 的 `Capy-Hans-macos-*.zip`，解压后同样是 `Capy-Hans.app`
             - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64），Windows 双击 `.exe` 就是中文菜单
             - `Capy-Hans.command`：macOS 传统双击启动器（需与 macOS 二进制放同一目录）
             - 附 `dict.json`（可编辑词表）与 `SHA256SUMS`
