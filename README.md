@@ -62,12 +62,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS Apple Silicon | `capy-hans-macos-arm64` + `Capy-Hans.command` |
-| macOS Intel | `capy-hans-macos-amd64` + `Capy-Hans.command` |
+| macOS Apple Silicon（推荐） | `Capy-Hans-macos-arm64.zip` |
+| macOS Intel（推荐） | `Capy-Hans-macos-amd64.zip` |
+| macOS 单文件 | `capy-hans-macos-arm64` / `capy-hans-macos-amd64` + `Capy-Hans.command` |
 | Windows x64 | `capy-hans-windows-amd64.exe` |
 | Windows ARM64 | `capy-hans-windows-arm64.exe` |
 
-`Capy-Hans.command` 是 macOS 的双击启动器：把它和对应架构的主程序放进同一个文件夹，双击就会出现中文菜单，不用开终端敲命令。
+**macOS 就下 zip**：压缩包里已经放好主程序和 `Capy-Hans.command`，并保留了可执行权限——解压后直接双击 `Capy-Hans.command` 就出菜单。单独下载的裸二进制没有执行权限，双击只会被当文本打开，不要直接点它。
 
 每次发布同时附 `dict.json`（可编辑词表）与 `SHA256SUMS`（校验用，`shasum -a 256 -c SHA256SUMS`）。
 
@@ -77,9 +78,9 @@
 
 ### macOS：双击就行
 
-1. 在 Releases 里下载 `Capy-Hans.command` 和对应架构的主程序（Apple Silicon → `capy-hans-macos-arm64`，Intel → `capy-hans-macos-amd64`）
-2. 两个文件放进**同一个文件夹**（比如「下载」或「应用程序」子目录）
-3. 右键 `Capy-Hans.command` → **打开**（首次这样绕开「无法验证的开发者」；之后直接双击即可）
+1. 在 Releases 里下载对应架构的 zip：Apple Silicon → `Capy-Hans-macos-arm64.zip`，Intel → `Capy-Hans-macos-amd64.zip`
+2. 双击 zip 解压，得到一个装着 `capy-hans-macos-*` 和 `Capy-Hans.command` 的文件夹（解压到哪里都行，建议「应用程序」）
+3. 双击里面的 `Capy-Hans.command`；首次若提示「无法验证的开发者」，右键它 → **打开**，之后就可以直接双击
 4. 终端里弹出中文菜单，输入数字回车即可
 
 不想用终端的话，这一步就是全部：以后每次双击 `Capy-Hans.command` 都会回到菜单。
@@ -89,6 +90,7 @@
 ```bash
 chmod +x capy-hans-macos-arm64        # Intel 机器换成 amd64
 xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，去掉下载隔离属性
+./capy-hans-macos-amd64                # 不带参数运行 = 中文菜单
 ./capy-hans-macos-arm64               # 不带参数运行 = 中文菜单
 ```
 
@@ -230,6 +232,6 @@ License: MIT.
 
 ---
 
-如果这个工具能为您提供便利，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
+如果这个工具帮你省去了啃英文界面的时间，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
 
 <img src="docs/images/reward-alipay.png" width="260" alt="支付宝收款码">

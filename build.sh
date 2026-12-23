@@ -23,6 +23,20 @@ build windows arm64 capy-hans-windows-arm64.exe
 cp assets/dict.json dist/dict.json
 cp packaging/Capy-Hans.command dist/Capy-Hans.command
 chmod +x dist/Capy-Hans.command
-( cd dist && shasum -a 256 capy-hans-* dict.json Capy-Hans.command > SHA256SUMS 2>/dev/null || sha256sum capy-hans-* dict.json Capy-Hans.command > SHA256SUMS )
+
+# 2) 打包 macOS 双击包：zip 会保留可执行权限，解压后 .command 能直接双击
+pack_mac_zip() {
+  local arch=$1
+  local tmp="dist/.pkg-$arch"
+  rm -rf "$tmp" && mkdir -p "$tmp"
+  cp "dist/capy-hans-macos-$arch" packaging/Capy-Hans.command "$tmp/"
+  chmod +x "$tmp"/*
+  ( cd "$tmp" && zip -q -X -r "../Capy-Hans-macos-$arch.zip" . )
+  rm -rf "$tmp"
+}
+pack_mac_zip arm64
+pack_mac_zip amd64
+
+( cd dist && shasum -a 256 capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command > SHA256SUMS 2>/dev/null || sha256sum capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command > SHA256SUMS )
 echo "完成，见 dist/"
 ls -lh dist
