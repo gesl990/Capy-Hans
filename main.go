@@ -2,12 +2,14 @@
 //
 // 用法:
 //
-//	capy-hans                启动 Capy 并持续注入中文（Ctrl+C 结束）
+//	capy-hans                无参数运行：中文交互菜单（启动汉化 / 开机自启 / 快捷方式）
 //	capy-hans -app <路径>     指定 Capy 可执行文件/应用包路径
 //	capy-hans -port 9333     调试端口
 //	capy-hans -dict <文件>    额外词表(JSON)，与内置词表合并
 //	capy-hans -once          只注入一次，不常驻
 //	capy-hans -shortcut      在桌面生成一键启动脚本
+//	capy-hans -daemon        后台守护模式（常驻、无菜单，适合登录自启）
+//	capy-hans -service <动作> 登录自启守护：install | status | uninstall
 //	capy-hans -version       版本
 package main
 
@@ -33,7 +35,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 //go:embed assets/translate.js
 var translateJS string
@@ -55,12 +57,22 @@ func main() {
 		dictPath = flag.String("dict", "", "自定义词表 JSON（与内置词表合并）")
 		once     = flag.Bool("once", false, "只注入一次后退出")
 		shortcut = flag.Bool("shortcut", false, "在桌面生成一键启动脚本")
+		service  = flag.String("service", "", "登录自启守护：install | status | uninstall")
+		daemon   = flag.Bool("daemon", false, "后台守护模式（常驻、无菜单）")
 		ver      = flag.Bool("version", false, "显示版本")
 	)
 	flag.Parse()
 
 	if *ver {
 		fmt.Printf("capy-hans %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		return
+	}
+
+	if *service != "" {
+		if err := serviceCommand(*service, *port, *appFlag); err != nil {
+			fmt.Println("服务操作失败:", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -72,56 +84,176 @@ func main() {
 		return
 	}
 
-	dict, err := loadDict(*dictPath)
-	if err != nil {
-		fmt.Println("词表加载失败:", err)
+	if *daemon {
+		runDaemon(*port, *appFlag, *dictPath)
+		return
+	}
+
+	// 不带任何参数、且在终端里运行（双击启动器就是这种情况）→ 给交互菜单
+	if flag.NFlag() == 0 && isTTY() {
+		interactiveMenu(*port)
+		return
+	}
+
+	if err := runInject(*port, *appFlag, *dictPath, *once); err != nil {
+		fmt.Println(err)
 		os.Exit(1)
 	}
-	hash := sha1.Sum([]byte(mustJSON(dict) + translateJS))
-	ver6 := fmt.Sprintf("%x", hash)[:10]
-	payload := fmt.Sprintf("window.__CAPY_ZH_DICT = %s;\nwindow.__CAPY_ZH_VER = %q;\n%s",
-		mustJSON(dict), ver6, translateJS)
+}
 
-	appPath := *appFlag
+// isTTY 判断标准输入是否连着终端（双击 .command/.exe、手动运行都为真）
+func isTTY() bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return fi.Mode()&os.ModeCharDevice != 0
+}
+
+// interactiveMenu 无参数运行时的中文菜单，照着参考项目的体验来
+func interactiveMenu(port int) {
+	fmt.Printf("\nCapy-Hans %s — Capy 桌面端简体中文汉化（零改包 · CDP 注入）\n", version)
+	fmt.Printf("平台：%s/%s    调试端口：%d\n", runtime.GOOS, runtime.GOARCH, port)
+	for {
+		fmt.Print(`
+请选择操作（输入数字后回车）：
+  1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
+  2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
+  3) 卸载登录自启      停止守护并删除自启项
+  4) 创建桌面快捷方式  在桌面生成一键启动脚本
+  5) 查看守护状态
+  6) 版本信息
+  0) 退出
+> `)
+		reader := bufio.NewReader(os.Stdin)
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return
+		}
+		switch strings.TrimSpace(line) {
+		case "1":
+			if err := runInject(port, "", "", false); err != nil {
+				fmt.Println(err)
+			}
+		case "2":
+			if err := serviceCommand("install", port, ""); err != nil {
+				fmt.Println("安装失败:", err)
+			}
+		case "3":
+			if err := serviceCommand("uninstall", port, ""); err != nil {
+				fmt.Println("卸载失败:", err)
+			}
+		case "4":
+			if err := makeShortcut(); err != nil {
+				fmt.Println("创建失败:", err)
+			}
+		case "5":
+			if err := serviceCommand("status", port, ""); err != nil {
+				fmt.Println(err)
+			}
+		case "6":
+			fmt.Printf("capy-hans %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		case "0", "q", "Q", "exit":
+			return
+		default:
+			fmt.Println("无效选项，请输入 0-6。")
+		}
+	}
+}
+
+// runDaemon 后台守护：不读键盘，Capy 一启动就接管，退出后自动等待下一次
+func runDaemon(port int, appFlag, dictPath string) {
+	fmt.Printf("[%s] 守护模式启动（端口 %d）\n", time.Now().Format("2006-01-02 15:04:05"), port)
+	for {
+		if err := runInject(port, appFlag, dictPath, false); err != nil {
+			fmt.Printf("[%s] %v；3 秒后重试\n", time.Now().Format("15:04:05"), err)
+			time.Sleep(3 * time.Second)
+		}
+	}
+}
+
+// runInject 启动/接管 Capy 并持续注入；端口掉了会自动重新拉起
+func runInject(port int, appFlag, dictPath string, once bool) error {
+	dict, payload, ver6, err := buildPayload(dictPath)
+	if err != nil {
+		return err
+	}
+
+	appPath := appFlag
 	if appPath == "" {
 		appPath = findApp()
 	}
 	if appPath == "" {
-		fmt.Println("没找到 Capy，请用 -app 指定路径。")
-		os.Exit(1)
+		return errors.New("没找到 Capy，请用 -app 指定路径")
 	}
 
-	if !portAlive(*port) {
-		quitApp(appPath)
-		fmt.Printf("启动 Capy：%s（调试端口 %d）\n", appPath, *port)
-		if err := launchApp(appPath, *port); err != nil {
-			fmt.Println("启动失败:", err)
-			os.Exit(1)
+	ensureRunning := func() error {
+		if portAlive(port) {
+			return nil
 		}
-		if !waitPort(*port, 30*time.Second) {
-			fmt.Println("等待调试端口超时。若 Capy 已在运行，请先完全退出它再试。")
-			os.Exit(1)
+		if processAlive(appPath) {
+			fmt.Println("Capy 正在运行但没开调试端口，先退出再用调试模式启动…")
+			quitApp(appPath)
 		}
-	} else {
-		fmt.Printf("调试端口 %d 已就绪，直接注入。\n", *port)
+		fmt.Printf("启动 Capy：%s（调试端口 %d）\n", appPath, port)
+		if err := launchApp(appPath, port); err != nil {
+			return fmt.Errorf("启动失败: %w", err)
+		}
+		if !waitPort(port, 30*time.Second) {
+			return errors.New("等待调试端口超时；若 Capy 已在运行，请先完全退出它再试")
+		}
+		return nil
+	}
+
+	if err := ensureRunning(); err != nil {
+		return err
 	}
 
 	fmt.Printf("词表 %d 条，开始注入（Ctrl+C 结束）\n", len(dict))
 	injected := 0
 	for {
-		n, err := tick(*port, payload, ver6)
+		if !portAlive(port) {
+			if once {
+				return errors.New("调试端口已关闭")
+			}
+			time.Sleep(2 * time.Second)
+			if err := ensureRunning(); err != nil {
+				fmt.Println(err)
+				time.Sleep(3 * time.Second)
+				continue
+			}
+		}
+		n, err := tick(port, payload, ver6)
 		if err != nil {
 			// 页面切换/加载中会短暂失败，忽略
 		}
 		injected += n
-		if *once {
+		if once {
 			if injected == 0 {
 				fmt.Println("没有可注入的页面（Capy 主窗口可能还没准备好）。")
 			}
-			return
+			return nil
 		}
 		time.Sleep(1500 * time.Millisecond)
 	}
+}
+
+// buildPayload 合并词表并生成注入用脚本
+func buildPayload(dictPath string) (map[string]string, string, string, error) {
+	dict, err := loadDict(dictPath)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("词表加载失败: %w", err)
+	}
+	hash := sha1.Sum([]byte(mustJSON(dict) + translateJS))
+	ver6 := fmt.Sprintf("%x", hash)[:10]
+	payload := fmt.Sprintf("window.__CAPY_ZH_DICT = %s;\nwindow.__CAPY_ZH_VER = %q;\n%s",
+		mustJSON(dict), ver6, translateJS)
+	return dict, payload, ver6, nil
+}
+
+// xmlEscape 用于生成 LaunchAgent 的 plist
+func xmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
 func mustJSON(v any) string {
