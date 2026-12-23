@@ -50,7 +50,15 @@ jobs:
           set -e
           cp packaging/Capy-Hans.command dist/Capy-Hans.command
           chmod +x dist/Capy-Hans.command
-          cd dist && sha256sum capy-hans-* dict.json Capy-Hans.command > SHA256SUMS && cat SHA256SUMS
+          for arch in arm64 amd64; do
+            tmp="dist/.pkg-$arch"
+            rm -rf "$tmp" && mkdir -p "$tmp"
+            cp "dist/capy-hans-macos-$arch" packaging/Capy-Hans.command "$tmp/"
+            chmod +x "$tmp"/*
+            ( cd "$tmp" && zip -q -X -r "../Capy-Hans-macos-$arch.zip" . )
+            rm -rf "$tmp"
+          done
+          cd dist && sha256sum capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command > SHA256SUMS && cat SHA256SUMS
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -67,7 +75,8 @@ jobs:
           generate_release_notes: ${{ github.ref_type == 'tag' }}
           overwrite_files: true
           body: |
+            - **macOS 推荐**：下载 `Capy-Hans-macos-arm64.zip`（Apple Silicon）或 `Capy-Hans-macos-amd64.zip`（Intel）→ 双击解压 → 双击里面的 `Capy-Hans.command`，出中文菜单
             - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64）
-            - `Capy-Hans.command`：macOS 双击启动器，和对应主程序放同一文件夹后双击，出中文菜单
+            - `Capy-Hans.command`：macOS 双击启动器（zip 已自带可执行权限，单独下载则需 `chmod +x`）
             - 附 `dict.json`（可编辑词表）与 `SHA256SUMS`
-            - macOS 首次运行：把主程序和 `Capy-Hans.command` 放同一文件夹，右键 `Capy-Hans.command` → 打开（或 `chmod +x` 后 `xattr -d com.apple.quarantine`）
+            - macOS 首次运行若提示「无法验证的开发者」：右键 `Capy-Hans.command` → 打开；仍被拦就在终端执行 `xattr -dr com.apple.quarantine <解压出来的文件夹>`
