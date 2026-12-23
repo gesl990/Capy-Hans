@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Merge dictionary parts
+        run: python3 scripts/merge-dict.py
+
+      - name: Validate dictionary
+        run: python3 scripts/check-dict.py
+
+      - name: Check translate.js syntax
+        run: node --check assets/translate.js
+
+      - name: Translator tests
+        run: node --test tests/
+
+      - name: Go tests, vet and cross builds
+        run: |
+          go vet ./...
+          go test ./...
+          GOOS=darwin  GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
+          GOOS=darwin  GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o /dev/null .
+          GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o /dev/null .

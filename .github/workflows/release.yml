@@ -1,0 +1,78 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Resolve version tag
+        id: ver
+        run: |
+          set -e
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(grep -oE 'const version = "[0-9]+\.[0-9]+\.[0-9]+"' main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "resolved tag => ${TAG}"
+
+      - name: Merge dictionary parts
+        run: python3 scripts/merge-dict.py
+
+      - name: Build binaries
+        run: |
+          set -e
+          mkdir -p dist
+          build() { GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "dist/$3" . ; }
+          build darwin  arm64 capy-hans-macos-arm64
+          build darwin  amd64 capy-hans-macos-amd64
+          build windows amd64 capy-hans-windows-amd64.exe
+          build windows arm64 capy-hans-windows-arm64.exe
+          cp assets/dict.json dist/dict.json
+
+      - name: Package macOS app bundle
+        run: |
+          set -e
+          cp packaging/Capy-Hans.command dist/Capy-Hans.command
+          chmod +x dist/Capy-Hans.command
+          bash scripts/make-macos-pkg.sh "${{ steps.ver.outputs.version }}" dist
+          cd dist
+          (shasum -a 256 capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command 2>/dev/null || sha256sum capy-hans-* Capy-Hans-*.zip dict.json Capy-Hans.command) > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: capy-hans-binaries
+          path: dist/*
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          files: dist/*
+          generate_release_notes: ${{ github.ref_type == 'tag' }}
+          overwrite_files: true
+          body: |
+            - **macOS 推荐（双击即用）**：下载 `Capy-Hans-macos-arm64.zip`（Apple Silicon）或 `Capy-Hans-macos-amd64.zip`（Intel）→ 解压得到 `Capy-Hans.app` → 拖进「应用程序」→ 双击打开，出中文菜单
+              - 首次打开若提示「无法验证的开发者」：在 `Capy-Hans.app` 上右键 → **打开** 一次即可
+            - 四平台单文件：macOS（arm64 / amd64）、Windows（x64 / ARM64），Windows 双击 `.exe` 就是中文菜单
+            - `Capy-Hans.command`：macOS 传统双击启动器（需与 macOS 二进制放同一目录）
+            - 附 `dict.json`（可编辑词表）与 `SHA256SUMS`
+            - 恢复英文：菜单选 **7**，或执行 `capy-hans -stop`
