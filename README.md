@@ -18,7 +18,7 @@
 
 </div>
 
-技术路线与 [Antigravity-Hans](https://github.com/yuexps/Antigravity-Hans) 一致：通过 Chrome 调试协议（CDP）把翻译脚本注入界面，实时替换文案。
+      通过 Chrome 调试协议（CDP）把翻译脚本注入界面，实时替换文案。
 
 - **不改包**：`Capy.app` / `Capy.exe` 一个字节都不动，`ElectronAsarIntegrity` 与代码签名保持原样
 - **单文件**：Go 编写，纯标准库，无运行时依赖，下载即用
