@@ -40,7 +40,7 @@ import (
 	"time"
 )
 
-const version = "1.2.0"
+const version = "1.2.1"
 
 //go:embed assets/translate.js
 var translateJS string
@@ -76,6 +76,7 @@ func main() {
 		service  = flag.String("service", "", "登录自启守护：install | status | uninstall")
 		daemon   = flag.Bool("daemon", false, "后台守护模式（常驻、无菜单）")
 		stop     = flag.Bool("stop", false, "停止守护并恢复英文界面")
+		menu     = flag.Bool("menu", false, "直接打开交互菜单")
 		ver      = flag.Bool("version", false, "显示版本")
 	)
 	flag.Parse()
@@ -84,8 +85,6 @@ func main() {
 		fmt.Printf("capy-hans %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
 		return
 	}
-
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 
 	if *stop {
 		if err := stopCommand(*port); err != nil {
@@ -116,6 +115,11 @@ func main() {
 		return
 	}
 
+	if *menu {
+		interactiveMenu(*port)
+		return
+	}
+
 	// 从 Finder 双击 Capy-Hans.app 或裸二进制时没有终端，自动在终端里重开自己
 	if flag.NFlag() == 0 && !isTTY() && relaunchInTerminal() {
 		return
@@ -131,15 +135,6 @@ func main() {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-}
-
-// isTTY 判断标准输入是否连着终端（双击 .command/.exe、手动运行都为真）
-func isTTY() bool {
-	fi, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return fi.Mode()&os.ModeCharDevice != 0
 }
 
 // interactiveMenu 无参数运行时的中文菜单，照着参考项目的体验来
@@ -200,6 +195,7 @@ func interactiveMenu(port int) {
 
 // runDaemon 后台守护：不读键盘，Capy 一启动就接管，退出后自动等待下一次
 func runDaemon(port int, appFlag, dictPath string) {
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	writePid()
 	defer removePid()
 	fmt.Printf("[%s] 守护模式启动（端口 %d）\n", time.Now().Format("2006-01-02 15:04:05"), port)
@@ -219,6 +215,7 @@ func runDaemon(port int, appFlag, dictPath string) {
 
 // runInject 启动/接管 Capy 并持续注入；端口掉了会自动重新拉起
 func runInject(port int, appFlag, dictPath string, once bool) error {
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	dict, payload, ver6, err := buildPayload(dictPath)
 	if err != nil {
 		return err

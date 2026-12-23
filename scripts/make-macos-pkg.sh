@@ -16,9 +16,10 @@ for arch in arm64 amd64; do
 
   stage="$(mktemp -d)"
   app="$stage/Capy-Hans.app"
-  mkdir -p "$app/Contents/MacOS"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   cp "$bin" "$app/Contents/MacOS/capy-hans"
-  chmod +x "$app/Contents/MacOS/capy-hans"
+  cp packaging/run.command "$app/Contents/Resources/run.command"
+  chmod +x "$app/Contents/MacOS/capy-hans" "$app/Contents/Resources/run.command"
   sed "s/__VERSION__/$VERSION/g" packaging/Info.plist > "$app/Contents/Info.plist"
 
   # Apple Silicon 要求二进制至少有 ad-hoc 签名才能运行

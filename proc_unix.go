@@ -66,7 +66,8 @@ func processAlive(appPath string) bool {
 }
 
 // relaunchInTerminal 在 macOS 上从 Finder 双击启动时（没有 TTY）把程序重新开在终端里，
-// 这样用户才能看到交互菜单。非 macOS 或已在终端里时返回 false。
+// 这样用户才能看到交互菜单。优先让 Terminal 打开 app 包里的 run.command，
+// 因为 `open -a Terminal <Mach-O 可执行文件>` 并不可靠，会直接退出没有任何界面。
 func relaunchInTerminal() bool {
 	if runtime.GOOS != "darwin" {
 		return false
@@ -75,7 +76,17 @@ func relaunchInTerminal() bool {
 	if err != nil {
 		return false
 	}
-	return exec.Command("open", "-a", "Terminal", exe).Start() == nil
+	launcher := filepath.Join(filepath.Dir(exe), "..", "Resources", "run.command")
+	if _, err := os.Stat(launcher); err == nil {
+		if err := exec.Command("open", "-a", "Terminal", launcher).Start(); err == nil {
+			return true
+		}
+	}
+	script := fmt.Sprintf(`tell application "Terminal"
+activate
+do script %q
+end tell`, "'"+strings.ReplaceAll(exe, "'", `'\''`)+"' -menu")
+	return exec.Command("osascript", "-e", script).Run() == nil
 }
 
 func terminateProcess(pid int) {
