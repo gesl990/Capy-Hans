@@ -97,19 +97,123 @@ func terminateProcess(pid int) {
 	p.Signal(syscall.SIGTERM)
 }
 
-func makeShortcut() error {
+func shQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// capyIconPath 找到 Capy.app 的图标文件，用作快捷方式的图标。
+func capyIconPath(appPath string) string {
+	resDir := filepath.Join(appPath, "Contents", "Resources")
+	if data, err := os.ReadFile(filepath.Join(appPath, "Contents", "Info.plist")); err == nil {
+		re := regexp.MustCompile(`(?s)<key>CFBundleIconFile</key>\s*<string>([^<]+)</string>`)
+		if m := re.FindSubmatch(data); len(m) > 1 {
+			name := strings.TrimSpace(string(m[1]))
+			if !strings.HasSuffix(name, ".icns") {
+				name += ".icns"
+			}
+			if p := filepath.Join(resDir, name); fileExists(p) {
+				return p
+			}
+		}
+	}
+	if matches, _ := filepath.Glob(filepath.Join(resDir, "*.icns")); len(matches) > 0 {
+		return matches[0]
+	}
+	return ""
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// makeShortcut 在「应用程序」目录生成包装应用「Capy 中文.app」，
+// 双击后由 launcher 脚本在后台以 -nogui 模式启动 Capy 并注入汉化。
+func makeShortcut(port int) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	home, _ := os.UserHomeDir()
-	p := filepath.Join(home, "Desktop", "Capy 中文.command")
-	script := fmt.Sprintf("#!/bin/bash\nexec %q\n", exe)
-	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+	if exe, err = filepath.Abs(exe); err != nil {
 		return err
 	}
-	fmt.Println("已生成:", p)
+	appsDir := "/Applications"
+	if probe, err := os.CreateTemp(appsDir, ".capy-hans-write-*"); err != nil {
+		home, _ := os.UserHomeDir()
+		appsDir = filepath.Join(home, "Applications")
+	} else {
+		probe.Close()
+		os.Remove(probe.Name())
+	}
+
+	appPath := filepath.Join(appsDir, "Capy 中文.app")
+	contentsDir := filepath.Join(appPath, "Contents")
+	macosDir := filepath.Join(contentsDir, "MacOS")
+	resourcesDir := filepath.Join(contentsDir, "Resources")
+	if err := os.MkdirAll(macosDir, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(resourcesDir, 0o755); err != nil {
+		return err
+	}
+
+	plist := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>launcher</string>
+	<key>CFBundleIconFile</key>
+	<string>icon.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>ai.capy.hans.wrapper</string>
+	<key>CFBundleName</key>
+	<string>Capy 中文</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>
+`
+	if err := os.WriteFile(filepath.Join(contentsDir, "Info.plist"), []byte(plist), 0o644); err != nil {
+		return err
+	}
+
+	launcher := fmt.Sprintf(`#!/bin/bash
+# 由 Capy-Hans 生成：无界面启动汉化会话，日志写入 ~/Library/Logs/capy-hans.log
+LOG_DIR="$HOME/Library/Logs"
+LOG_FILE="$LOG_DIR/capy-hans.log"
+mkdir -p "$LOG_DIR"
+nohup %s -nogui -port %d >> "$LOG_FILE" 2>&1 &
+`, shQuote(exe), port)
+	launcherPath := filepath.Join(macosDir, "launcher")
+	if err := os.WriteFile(launcherPath, []byte(launcher), 0o755); err != nil {
+		return err
+	}
+
+	if appPathDetected := findApp(); appPathDetected != "" {
+		if icon := capyIconPath(appPathDetected); icon != "" {
+			if data, err := os.ReadFile(icon); err == nil {
+				if err := os.WriteFile(filepath.Join(resourcesDir, "icon.icns"), data, 0o644); err != nil {
+					fmt.Println("[提示] 图标复制失败:", err)
+				}
+			}
+		}
+	}
+
+	fmt.Println("已生成快捷方式:", appPath)
+	fmt.Println("双击即可打开已汉化的 Capy；日志：~/Library/Logs/capy-hans.log")
 	return nil
+}
+
+// activateApp 把已经运行并开启调试端口的 Capy 窗口带到前台。
+func activateApp(appPath string) {
+	if strings.HasSuffix(appPath, ".app") {
+		exec.Command("open", "-a", appPath).Run()
+		return
+	}
+	exec.Command(appPath).Start()
 }
 
 /* ---------------- 登录自启守护（macOS LaunchAgent） ---------------- */

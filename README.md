@@ -104,13 +104,21 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
  1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
  2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
  3) 卸载登录自启      停止守护并删除自启项
- 4) 创建桌面快捷方式  在桌面生成一键启动脚本
+ 4) 创建中文启动图标  双击即用汉化的 Capy（macOS 进「应用程序」，Windows 进桌面）
  5) 查看守护状态
  6) 版本信息
  0) 退出
 ```
 
 选 **1** 会自动：退出正在运行的 Capy → 带 `--remote-debugging-port=9333` 重新启动 → 持续注入中文。想回英文：`Ctrl+C` 结束工具，再正常打开 Capy 即可（原包从未被改）。
+
+### 创建「Capy 中文」快捷方式
+
+在菜单里选 **4**，或执行 `capy-hans -shortcut`：
+
+- **macOS**：在 `/Applications`（不可写时退到 `~/Applications`）生成 `Capy 中文.app` 包装应用，图标取自 Capy.app。双击它会在后台以无界面模式启动 Capy 并注入汉化，日志写入 `~/Library/Logs/capy-hans.log`；再次双击只会把已汉化的 Capy 窗口带到前台。
+- **Windows**：在桌面生成 `Capy 中文.lnk`，目标为 `conhost.exe --headless capy-hans.exe -nogui`（Win10 1809+，不弹黑框），图标取自 `Capy.exe`；旧系统直接指向 `capy-hans.exe -nogui`。双击即打开已汉化的 Capy。
+- 若 Capy 已经以普通方式运行（没开调试端口），快捷方式会先退出它，再以调试模式重新拉起。
 
 选 **2** 是「装一次，以后忘了它」：macOS 写入 `~/Library/LaunchAgents/ai.capy.hans.plist`（登录后自动在后台守护，日志在 `~/Library/Logs/capy-hans.log`），Windows 写入启动文件夹的 `capy-hans.bat`。装上以后**直接点官方 Capy 图标也会被自动接管汉化**——守护进程发现 Capy 没有调试端口，会自己重启它并注入。
 
@@ -122,9 +130,10 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 | `-port <端口>` | 调试端口，默认 `9333` |
 | `-dict <文件>` | 追加词表（JSON），与内置词表合并；也可直接把 `dict.json` 放在程序同目录 |
 | `-once` | 只注入一次就退出 |
-| `-shortcut` | 在桌面生成启动脚本 |
+| `-shortcut` | 生成「Capy 中文」快捷方式（macOS 包装 app / Windows .lnk） |
 | `-daemon` | 后台守护模式（常驻、无菜单，登录自启用它） |
 | `-stop` | 停止后台守护并把当前界面恢复成英文 |
+| `-nogui` | 无界面会话模式：启动 Capy 并注入，Capy 退出后自动结束（供快捷方式调用） |
 | `-service <动作>` | 登录自启守护：`install` / `status` / `uninstall` |
 | `-version` | 版本信息 |
 
@@ -195,7 +204,7 @@ CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文�
 可以，词表是纯 JSON，`-dict` 传入自己的映射表即可（键为英文原文）。
 
 **怎么彻底卸载？**
-菜单选 3（或 `capy-hans -service uninstall`）卸掉自启守护，再删掉二进制、`.command` / `.bat` 与桌面快捷方式即可；Capy 侧无需任何还原操作。
+菜单选 3（或 `capy-hans -service uninstall`）卸掉自启守护，再删掉二进制、`.command` / `.bat`、`Capy 中文.app`（Windows 为桌面的 `Capy 中文.lnk`）即可；Capy 侧无需任何还原操作。
 
 ## 已知限制
 

@@ -7,7 +7,8 @@
 //	capy-hans -port 9333     调试端口
 //	capy-hans -dict <文件>    额外词表(JSON)，与内置词表合并
 //	capy-hans -once          只注入一次，不常驻
-//	capy-hans -shortcut      在桌面生成一键启动脚本
+//	capy-hans -shortcut      生成「Capy 中文」快捷方式（macOS 为应用程序目录里的包装 app，Windows 为桌面 .lnk）
+//	capy-hans -nogui         无界面会话模式：启动 Capy 并注入，供快捷方式调用
 //	capy-hans -daemon        后台守护模式（常驻、无菜单，适合登录自启）
 //	capy-hans -stop          停止守护并恢复英文界面
 //	capy-hans -service <动作> 登录自启守护：install | status | uninstall
@@ -40,7 +41,7 @@ import (
 	"time"
 )
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 //go:embed assets/translate.js
 var translateJS string
@@ -72,11 +73,12 @@ func main() {
 		port     = flag.Int("port", 9333, "CDP 调试端口")
 		dictPath = flag.String("dict", "", "自定义词表 JSON（与内置词表合并）")
 		once     = flag.Bool("once", false, "只注入一次后退出")
-		shortcut = flag.Bool("shortcut", false, "在桌面生成一键启动脚本")
+		shortcut = flag.Bool("shortcut", false, "生成「Capy 中文」快捷方式")
 		service  = flag.String("service", "", "登录自启守护：install | status | uninstall")
 		daemon   = flag.Bool("daemon", false, "后台守护模式（常驻、无菜单）")
 		stop     = flag.Bool("stop", false, "停止守护并恢复英文界面")
 		menu     = flag.Bool("menu", false, "直接打开交互菜单")
+		nogui    = flag.Bool("nogui", false, "无界面会话模式（供快捷方式调用）")
 		ver      = flag.Bool("version", false, "显示版本")
 	)
 	flag.Parse()
@@ -103,8 +105,16 @@ func main() {
 	}
 
 	if *shortcut {
-		if err := makeShortcut(); err != nil {
+		if err := makeShortcut(*port); err != nil {
 			fmt.Println("创建快捷方式失败:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *nogui {
+		if err := runSession(*port, *appFlag, *dictPath); err != nil {
+			fmt.Println("启动失败:", err)
 			os.Exit(1)
 		}
 		return
@@ -148,7 +158,7 @@ func interactiveMenu(port int) {
   1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
   2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
   3) 卸载登录自启      停止守护并删除自启项
-  4) 创建桌面快捷方式  在桌面生成一键启动脚本
+  4) 创建中文启动图标  双击即用汉化的 Capy（macOS 进「应用程序」，Windows 进桌面）
   5) 查看守护状态
   6) 版本信息
   7) 恢复英文          停止守护并还原当前界面
@@ -172,7 +182,7 @@ func interactiveMenu(port int) {
 				fmt.Println("卸载失败:", err)
 			}
 		case "4":
-			if err := makeShortcut(); err != nil {
+			if err := makeShortcut(port); err != nil {
 				fmt.Println("创建失败:", err)
 			}
 		case "5":
@@ -282,6 +292,56 @@ func runInject(port int, appFlag, dictPath string, once bool) error {
 			}
 			return nil
 		}
+		time.Sleep(1500 * time.Millisecond)
+	}
+}
+
+// runSession 快捷方式打开的无界面会话：以调试端口启动 Capy 并持续注入，Capy 退出后自动结束。
+func runSession(port int, appFlag, dictPath string) error {
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	dict, payload, ver6, err := buildPayload(dictPath)
+	if err != nil {
+		return err
+	}
+	appPath := appFlag
+	if appPath == "" {
+		appPath = findApp()
+	}
+	if appPath == "" {
+		return errors.New("没找到 Capy，请用 -app 指定路径")
+	}
+	if portAlive(port) {
+		activateApp(appPath)
+		return nil
+	}
+	if pid := readPid(); pid > 0 {
+		terminateProcess(pid)
+		removePid()
+		time.Sleep(200 * time.Millisecond)
+	}
+	if processAlive(appPath) {
+		fmt.Println("Capy 正在运行但没开调试端口，重新以调试模式启动…")
+		quitApp(appPath)
+	}
+	if err := launchApp(appPath, port); err != nil {
+		return fmt.Errorf("启动失败: %w", err)
+	}
+	if !waitPort(port, 30*time.Second) {
+		return errors.New("等待调试端口超时；若 Capy 已在运行，请先完全退出它再试")
+	}
+	writePid()
+	defer removePid()
+	fmt.Printf("词表 %d 条，已开始汉化（关闭 Capy 后自动结束）\n", len(dict))
+	for {
+		if sigReceived() {
+			restoreAll(port)
+			return nil
+		}
+		if !portAlive(port) {
+			fmt.Println("Capy 已退出，汉化会话结束")
+			return nil
+		}
+		tick(port, payload, ver6)
 		time.Sleep(1500 * time.Millisecond)
 	}
 }
