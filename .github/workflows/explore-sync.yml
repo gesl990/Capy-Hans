@@ -1,0 +1,37 @@
+name: explore-sync
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Sync Capy explore listings
+        run: python3 scripts/fetch-explore.py
+
+      - name: Open pull request when listings changed
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: explore-sync
+          title: "chore: 同步商店插件/技能描述词表"
+          commit-message: "chore: 同步商店插件/技能描述词表"
+          body: |
+            自动抓取 https://capy.ai/explore 的最新插件/技能/主题描述，
+            翻译新增的英文简介并写入 `assets/dict-explore.json`。
+
+            合并后发布新版本即可生效。
+          delete-branch: true
+          add-paths: assets/dict-explore.json

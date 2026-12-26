@@ -1,0 +1,3 @@
+# 由 assets/dict-*.json 分片合并生成，不入库
+assets/dict.json
+dist/

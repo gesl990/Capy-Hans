@@ -1,0 +1,10 @@
+{
+ "What pressing Enter does mid-run; Newline keeps ⌘/Ctrl+Enter and ⌥/Alt+Enter sends": "运行中按 Enter 的作用；选「换行」时由 ⌘/Ctrl+Enter 与 ⌥/Alt+Enter 发送",
+ "10 qualified referrals permanently unlock 1% of referred customers' subscription and credit-purchase cash collected": "10 位有效推荐可永久解锁被推荐客户订阅与点数购买实付金额的 1%",
+ "Capy's review checks the endpoints and services a pull request touches against live telemetry and notes whether production degrades when it merges.": "Capy 的评审会对照实时遥测检查该拉取请求涉及的接口与服务，并注明合并后线上是否出现劣化。",
+ "In the terminal, Option types characters such as @ and é, and Option with an arrow moves by word": "在终端中，Option 用于输入 @、é 等字符；Option 加方向键按词移动",
+ "Keep a temporary cloud copy of uncommitted work on this device, respecting .gitignore, so a thread can move to the cloud while the device is offline.": "在本机保留未提交改动的临时云端副本（遵循 .gitignore），这样设备离线时对话也能转到云端继续。",
+ "Capy may move a thread to the cloud or back to this device when that unblocks the work, and says so in the thread. Off: only you can move a thread, from the machine menu below the message box.": "当有助于推进工作时，Capy 可以把对话转到云端或迁回本机，并在对话中说明。关闭后：只有你能移动对话，入口在消息框下方的机器菜单。",
+ "JWKS URL": "JWKS 地址",
+ "Review repository conditions": "评审代码仓库条件"
+}
