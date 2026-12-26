@@ -233,6 +233,14 @@ node --test tests/  # translate.js 回归测试（需要 Node 20+）
 
 只改文案就改 `assets/dict-*.json`（保持 JSON 合法即可，重复键后出现的分片会覆盖前面的）；改匹配逻辑改 `assets/translate.js` 并同步补 `tests/translate.test.mjs`。本地 `go build .` 会直接嵌入分片，`./build.sh` 还会额外生成发布用的合并词表与 macOS 安装包。
 
+## 支持这个项目
+
+如果 Capy-Hans 帮你省去了啃英文界面的时间：
+
+- 点个 **Star** ⭐ 并把它分享给同样在用 Capy 桌面端的朋友——Star 和下载量会帮助更多搜索结果找到这个项目
+- 发现没翻译到的地方，欢迎直接提 Issue 或 PR 补 `assets/dict-*.json`
+- 相关关键词：Capy 汉化、Capy 中文版、Capy 桌面端简体中文汉化、Capy 中文语言包、Capy-Hans
+
 ## 免责声明
 
 本项目为第三方社区汉化工具，与 Capy 官方无关，不修改、不重分发 Capy 的任何文件；仅在运行时向界面注入翻译脚本。请自行评估使用风险。
@@ -246,6 +254,6 @@ License: MIT.
 
 ---
 
-如果这个工具帮你省去了啃英文界面的时间，欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
+欢迎点个 [Star ⭐](https://github.com/gesl990/Capy-Hans) 支持，或请作者喝杯咖啡 ☕
 
 
