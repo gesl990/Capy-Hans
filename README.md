@@ -101,7 +101,7 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 ### 菜单里有什么
 
 ```
- 1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
+ 1) 启动汉化          立即汉化并退出，不占后台
  2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
  3) 卸载登录自启      停止守护并删除自启项
  4) 创建中文启动图标  双击即用汉化的 Capy（macOS 进「应用程序」，Windows 进桌面）
@@ -110,13 +110,13 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
  0) 退出
 ```
 
-选 **1** 会自动：退出正在运行的 Capy → 带 `--remote-debugging-port=9333` 重新启动 → 持续注入中文。想回英文：`Ctrl+C` 结束工具，再正常打开 Capy 即可（原包从未被改）。
+选 **1** 会自动：退出正在运行的 Capy → 带 `--remote-debugging-port=9333` 重新启动 → 等界面出现后注入翻译脚本 → **注入完成工具立刻退出，不常驻后台**。注入的脚本自带 `MutationObserver` 与 4 秒兜底补扫，之后的页面切换、插件商店里新加载的文案会继续自动翻译。想回英文：菜单 **7** 或 `capy-hans -stop`（通过调试端口把页面还原成英文，原包从未被改）。如果之后重新加载了页面或重开了 Capy，再点一次「Capy 中文」快捷方式即可，或安装登录自启守护。
 
 ### 创建「Capy 中文」快捷方式
 
 在菜单里选 **4**，或执行 `capy-hans -shortcut`：
 
-- **macOS**：在 `/Applications`（不可写时退到 `~/Applications`）生成 `Capy 中文.app` 包装应用，图标取自 Capy.app。双击它会在后台以无界面模式启动 Capy 并注入汉化，日志写入 `~/Library/Logs/capy-hans.log`；再次双击只会把已汉化的 Capy 窗口带到前台。
+- **macOS**：在 `/Applications`（不可写时退到 `~/Applications`）生成 `Capy 中文.app` 包装应用，图标取自 Capy.app。双击它会以无界面模式启动 Capy、注入汉化，完成后启动器立即退出不占后台；再次双击只会把已汉化的 Capy 窗口带到前台或补注入新页面。日志写入 `~/Library/Logs/capy-hans.log`。
 - **Windows**：在桌面生成 `Capy 中文.lnk`，目标为 `conhost.exe --headless capy-hans.exe -nogui`（Win10 1809+，不弹黑框），图标取自 `Capy.exe`；旧系统直接指向 `capy-hans.exe -nogui`。双击即打开已汉化的 Capy。
 - 若 Capy 已经以普通方式运行（没开调试端口），快捷方式会先退出它，再以调试模式重新拉起。
 
@@ -133,7 +133,7 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 | `-shortcut` | 生成「Capy 中文」快捷方式（macOS 包装 app / Windows .lnk） |
 | `-daemon` | 后台守护模式（常驻、无菜单，登录自启用它） |
 | `-stop` | 停止后台守护并把当前界面恢复成英文 |
-| `-nogui` | 无界面会话模式：启动 Capy 并注入，Capy 退出后自动结束（供快捷方式调用） |
+| `-nogui` | 无界面一次性汉化：启动 Capy、注入后立即退出（供快捷方式调用） |
 | `-service <动作>` | 登录自启守护：`install` / `status` / `uninstall` |
 | `-version` | 版本信息 |
 
@@ -189,7 +189,7 @@ xattr -d com.apple.quarantine capy-hans-macos-arm64   # 首次运行若被拦，
 ## 常见问题
 
 **双击打开还是英文？**
-工具只是「带着调试端口启动 Capy」，必须用本工具启动才会注入。两种做法：双击 `Capy-Hans.command`（macOS）/ `capy-hans-windows-amd64.exe`（Windows）再选 1；或者菜单里选 2 装一次登录自启，之后点官方图标也会自动汉化。
+工具只是「带着调试端口启动 Capy」，必须用本工具启动才会注入。两种做法：双击 `Capy-Hans.app` / `capy-hans-windows-amd64.exe` 再选 1（注入完即退出）；或者生成「Capy 中文」快捷方式，以后双击它启动；也可以菜单里选 2 装一次登录自启，之后点官方图标也会自动汉化。
 
 **macOS 提示「无法验证开发者」/ 已损坏？**
 CI 产出的二进制未签名，先执行 `xattr -d com.apple.quarantine <文件>`，再 `chmod +x` 运行。若仍被拦，可在「系统设置 → 隐私与安全性」里点「仍要打开」。

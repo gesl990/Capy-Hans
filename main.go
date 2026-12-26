@@ -8,7 +8,7 @@
 //	capy-hans -dict <文件>    额外词表(JSON)，与内置词表合并
 //	capy-hans -once          只注入一次，不常驻
 //	capy-hans -shortcut      生成「Capy 中文」快捷方式（macOS 为应用程序目录里的包装 app，Windows 为桌面 .lnk）
-//	capy-hans -nogui         无界面会话模式：启动 Capy 并注入，供快捷方式调用
+//	capy-hans -nogui         无界面一次性汉化：启动 Capy、注入后退出，供快捷方式调用
 //	capy-hans -daemon        后台守护模式（常驻、无菜单，适合登录自启）
 //	capy-hans -stop          停止守护并恢复英文界面
 //	capy-hans -service <动作> 登录自启守护：install | status | uninstall
@@ -41,7 +41,7 @@ import (
 	"time"
 )
 
-const version = "1.4.0"
+const version = "1.5.0"
 
 //go:embed assets/translate.js
 var translateJS string
@@ -78,7 +78,7 @@ func main() {
 		daemon   = flag.Bool("daemon", false, "后台守护模式（常驻、无菜单）")
 		stop     = flag.Bool("stop", false, "停止守护并恢复英文界面")
 		menu     = flag.Bool("menu", false, "直接打开交互菜单")
-		nogui    = flag.Bool("nogui", false, "无界面会话模式（供快捷方式调用）")
+		nogui    = flag.Bool("nogui", false, "无界面一次性汉化（供快捷方式调用）")
 		ver      = flag.Bool("version", false, "显示版本")
 	)
 	flag.Parse()
@@ -141,7 +141,14 @@ func main() {
 		return
 	}
 
-	if err := runInject(*port, *appFlag, *dictPath, *once); err != nil {
+	if *once {
+		if err := localizeOnce(*port, *appFlag, *dictPath, false); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := runInject(*port, *appFlag, *dictPath, false); err != nil {
 		fmt.Println(err)
 		os.Exit(1)
 	}
@@ -155,7 +162,7 @@ func interactiveMenu(port int) {
 	for {
 		fmt.Print(`
 请选择操作（输入数字后回车）：
-  1) 启动汉化          前台运行，Ctrl+C 结束并恢复英文
+  1) 启动汉化          立即汉化并退出，不占后台
   2) 安装登录自启      后台守护，之后点 Capy 图标也自动汉化
   3) 卸载登录自启      停止守护并删除自启项
   4) 创建中文启动图标  双击即用汉化的 Capy（macOS 进「应用程序」，Windows 进桌面）
@@ -170,9 +177,10 @@ func interactiveMenu(port int) {
 		}
 		switch strings.TrimSpace(line) {
 		case "1":
-			if err := runInject(port, "", "", false); err != nil {
+			if err := localizeOnce(port, "", "", false); err != nil {
 				fmt.Println(err)
 			}
+			return
 		case "2":
 			if err := serviceCommand("install", port, ""); err != nil {
 				fmt.Println("安装失败:", err)
@@ -296,9 +304,9 @@ func runInject(port int, appFlag, dictPath string, once bool) error {
 	}
 }
 
-// runSession 快捷方式打开的无界面会话：以调试端口启动 Capy 并持续注入，Capy 退出后自动结束。
-func runSession(port int, appFlag, dictPath string) error {
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+// localizeOnce 一次性汉化：确保 Capy 以调试端口运行，等界面出现后注入脚本并退出。
+// 注入脚本自带 MutationObserver 与定时补扫，进程退出后仍继续翻译后续路由和插件文案。
+func localizeOnce(port int, appFlag, dictPath string, activate bool) error {
 	dict, payload, ver6, err := buildPayload(dictPath)
 	if err != nil {
 		return err
@@ -310,40 +318,35 @@ func runSession(port int, appFlag, dictPath string) error {
 	if appPath == "" {
 		return errors.New("没找到 Capy，请用 -app 指定路径")
 	}
-	if portAlive(port) {
+	if !portAlive(port) {
+		if processAlive(appPath) {
+			fmt.Println("Capy 正在运行但没开调试端口，先退出再以调试模式启动…")
+			quitApp(appPath)
+		}
+		if err := launchApp(appPath, port); err != nil {
+			return fmt.Errorf("启动失败: %w", err)
+		}
+		if !waitPort(port, 30*time.Second) {
+			return errors.New("等待调试端口超时；若 Capy 已在运行，请先完全退出它再试")
+		}
+	}
+	if !waitCapyPage(port, 25*time.Second) {
+		return errors.New("等待 Capy 界面加载超时")
+	}
+	fmt.Printf("词表 %d 条，正在注入汉化…\n", len(dict))
+	tick(port, payload, ver6)
+	time.Sleep(1500 * time.Millisecond)
+	tick(port, payload, ver6)
+	if activate {
 		activateApp(appPath)
-		return nil
 	}
-	if pid := readPid(); pid > 0 {
-		terminateProcess(pid)
-		removePid()
-		time.Sleep(200 * time.Millisecond)
-	}
-	if processAlive(appPath) {
-		fmt.Println("Capy 正在运行但没开调试端口，重新以调试模式启动…")
-		quitApp(appPath)
-	}
-	if err := launchApp(appPath, port); err != nil {
-		return fmt.Errorf("启动失败: %w", err)
-	}
-	if !waitPort(port, 30*time.Second) {
-		return errors.New("等待调试端口超时；若 Capy 已在运行，请先完全退出它再试")
-	}
-	writePid()
-	defer removePid()
-	fmt.Printf("词表 %d 条，已开始汉化（关闭 Capy 后自动结束）\n", len(dict))
-	for {
-		if sigReceived() {
-			restoreAll(port)
-			return nil
-		}
-		if !portAlive(port) {
-			fmt.Println("Capy 已退出，汉化会话结束")
-			return nil
-		}
-		tick(port, payload, ver6)
-		time.Sleep(1500 * time.Millisecond)
-	}
+	fmt.Println("汉化完成，本次汉化进程已退出")
+	return nil
+}
+
+// runSession 快捷方式调用的无界面入口：一次性汉化后退出。
+func runSession(port int, appFlag, dictPath string) error {
+	return localizeOnce(port, appFlag, dictPath, true)
 }
 
 // stopCommand 停止后台守护并把当前页面还原成英文
@@ -541,6 +544,22 @@ func listTargets(port int) ([]target, error) {
 // isCapyPage 只接管 Capy 自身的页面，避免误注入到外部网页或开发者工具
 func isCapyPage(t target) bool {
 	return t.Type == "page" && t.WebSocketDebuggerURL != "" && strings.HasPrefix(t.URL, "capy://")
+}
+
+// waitCapyPage 等待 Capy 主窗口的调试页面出现（应用启动时页面会比端口晚一点就绪）。
+func waitCapyPage(port int, d time.Duration) bool {
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if ts, err := listTargets(port); err == nil {
+			for _, t := range ts {
+				if isCapyPage(t) {
+					return true
+				}
+			}
+		}
+		time.Sleep(400 * time.Millisecond)
+	}
+	return false
 }
 
 func tick(port int, payload, ver string) (int, error) {
